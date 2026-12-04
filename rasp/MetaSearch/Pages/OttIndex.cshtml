@@ -82,6 +82,7 @@
         <header class="topbar">
             <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>domang.org</a>
             <div class="top-actions">
+                <partial name="_SiteNav" model='@("projects")' />
                 <button type="button" class="theme-btn" id="themeBtn" aria-label="다크 모드로 바꾸기">
                     <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
                     <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
@@ -130,6 +131,26 @@
                 </div>
             </section>
 
+            <!-- 만든 이유 -->
+            <section class="block">
+                <h2>만든 이유</h2>
+                <div class="text">
+                    <p>스포츠 경기를 보면서 다른 채널의 하이라이트를 확인하거나, 강의 영상을 틀어 둔 채 다른 영상을 참고하고 싶을 때가 있습니다. 브라우저 탭을 여러 개 띄우면 창 배치가 매번 흐트러지고, 소리가 한꺼번에 나서 하나씩 끄는 일도 번거롭습니다.</p>
+                    <p>OTT Multi-View는 이런 상황을 위해 만든 Windows 앱입니다. 한 창을 최대 네 칸으로 나눠 칸마다 다른 서비스를 열고, 칸별로 소리를 따로 조절합니다. 자주 쓰는 배치는 저장해 두었다가 다음에 한 번에 불러올 수 있습니다.</p>
+                </div>
+            </section>
+
+            <!-- 사용 방법 -->
+            <section class="block">
+                <h2>사용 방법</h2>
+                <div class="text">
+                    <p><strong>1. 설치</strong> — GitHub Releases에서 최신 버전을 내려받아 실행합니다. Windows 10·11에 기본으로 들어 있는 WebView2를 쓰므로 따로 설치할 것이 거의 없습니다.</p>
+                    <p><strong>2. 화면 나누기</strong> — 1~4칸 중 원하는 분할을 고르고, 칸마다 볼 서비스를 엽니다. 칸을 끌어서 자리를 바꿀 수 있습니다.</p>
+                    <p><strong>3. 소리·작은 창</strong> — 칸마다 음량을 따로 조절하거나 음소거합니다. 한 칸을 PiP(항상 위 작은 창)로 떼어 내면 다른 작업을 하면서도 계속 볼 수 있습니다.</p>
+                    <p><strong>4. 배치 저장</strong> — 지금 열어 둔 서비스 조합과 분할 비율을 저장해 두면, 다음 실행 때 그대로 복원됩니다.</p>
+                </div>
+            </section>
+
             <!-- 광고: 본문 중간 (버튼·링크와 떨어진 자리) -->
             <div class="ad-mid"><partial name="_AdUnit" model='@("inline")' /></div>
 
@@ -143,6 +164,19 @@
                         <tr><th scope="row">배포</th><td>GitHub Releases</td></tr>
                         <tr><th scope="row">환경</th><td>Windows 10 이상 · WebView2 런타임 필요</td></tr>
                     </table>
+                </div>
+            </section>
+
+            <!-- 자주 묻는 질문 -->
+            <section class="block">
+                <h2>자주 묻는 질문</h2>
+                <div class="text">
+                    <ul class="feats">
+                        <li><h3>OTT 계정 비밀번호가 앱 서버로 전송되나요?</h3><p>아니요. 각 서비스 로그인은 앱 안의 브라우저(WebView2)에서 그 서비스와 직접 이루어지고, 로그인 상태는 내 PC에만 저장됩니다. 앱 회원 정보와 OTT 계정은 완전히 별개입니다.</p></li>
+                        <li><h3>구독하지 않은 서비스도 볼 수 있나요?</h3><p>아니요. 앱은 화면을 나눠 보여 줄 뿐이고, 각 서비스는 본인이 구독한 계정으로 로그인해야 볼 수 있습니다.</p></li>
+                        <li><h3>맥이나 휴대폰에서도 되나요?</h3><p>현재는 Windows 전용입니다. .NET 8 WinForms와 WebView2로 만들었기 때문입니다.</p></li>
+                        <li><h3>네 칸을 동시에 재생하면 느려지지 않나요?</h3><p>영상 네 개를 동시에 재생하므로 PC 사양에 따라 버벅일 수 있습니다. 이럴 때는 보지 않는 칸을 일시정지하거나 화질을 낮추면 됩니다.</p></li>
+                    </ul>
                 </div>
             </section>
 
@@ -161,6 +195,7 @@
                     <li><a href="/metaindex"><b>Meta Search</b><span>통합 검색엔진<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/pokeindex"><b>포켓몬스터 아스테라</b><span>브라우저 팬게임<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/driveindex"><b>Cloud Drive</b><span>개인 클라우드 드라이브<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/notes"><b>개발 노트</b><span>서버 운영·개발 기록<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                 </ul>
             </nav>
 

@@ -1,0 +1,7 @@
+@model string
+@* 사이트 공통 메뉴: 프로젝트(메인 포트폴리오의 프로젝트 목록) · 개발 노트
+   모델 = 지금 위치 ("projects" / "notes" / 그 외) → 해당 링크에 aria-current 표시 *@
+<nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/#projects" aria-current="@(Model == "projects" ? "page" : null)">프로젝트</a>
+    <a href="/notes" aria-current="@(Model == "notes" ? "page" : null)">개발 노트</a>
+</nav>

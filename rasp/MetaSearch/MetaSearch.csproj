@@ -16,4 +16,9 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 개발 노트 글 (Notes/*.html) — 배포 폴더에 함께 복사, 웹에서 직접 열리지는 않음(wwwroot 밖) -->
+    <Content Include="Notes\**\*.html" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
