@@ -232,7 +232,7 @@ img { max-width: 100%; display: block; }
 
 /* ── 사이트 메뉴 (상단 오른쪽): 프로젝트 · 개발 노트 ── */
 .site-nav { display: flex; align-items: center; gap: 4px; }
-.site-nav a {
+.site-nav a { white-space: nowrap;
     padding: 6px 10px; border-radius: 999px; font-weight: 600; color: var(--ink-2);
     transition: color .2s ease, background-color .2s ease;
 }
