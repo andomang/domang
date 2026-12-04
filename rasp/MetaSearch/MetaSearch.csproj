@@ -19,6 +19,9 @@
   <ItemGroup>
     <!-- 개발 노트 글 (Notes/*.html) — 배포 폴더에 함께 복사, 웹에서 직접 열리지는 않음(wwwroot 밖) -->
     <Content Include="Notes\**\*.html" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="PreserveNewest" />
+    <!-- graphify 코드 지도는 내 PC 전용: 웹 SDK 가 *.json 을 자동으로 배포에 넣으므로 명시적으로 뺌 -->
+    <Content Remove="graphify-out\**" />
+    <None Remove="graphify-out\**" />
   </ItemGroup>
 
 </Project>
