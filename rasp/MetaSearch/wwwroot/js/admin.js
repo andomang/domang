@@ -212,6 +212,7 @@
                     var p2 = Math.min(100, u.usage / newLim * 100); fill.style.width = p2 + '%'; fill.className = p2 >= 95 ? 'full' : '';
                     useText.textContent = size(u.usage) + ' / ' + size(newLim);
                 }));
+                tr.appendChild(storageCell(u));
                 var open = function () { cur = { id: u.id, username: u.username }; driveFolder(null); };
                 tr.addEventListener('click', open);
                 tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); });
@@ -241,6 +242,27 @@
         // 행을 누르면 폴더가 열리므로, 이 칸 안의 클릭·키 입력은 행까지 전달하지 않음
         c.addEventListener('click', function (e) { e.stopPropagation(); });
         c.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') save.click(); });
+        return c;
+    }
+    // 저장소 칸: SSD / HDD 고르고 '옮기기' → 파일 폴더까지 새 디스크로 옮김 (끝날 때까지 기다림)
+    function storageCell(u) {
+        var c = td(), box = el('div', null, 'act'); box.style.justifyContent = 'flex-start';
+        var sel = el('select'); sel.setAttribute('aria-label', u.username + ' 저장소');
+        [['hdd', 'HDD'], ['ssd', 'SSD']].forEach(function (o) { var op = el('option', o[1]); op.value = o[0]; sel.appendChild(op); });
+        sel.value = u.storage || 'hdd';
+        var go = btn('옮기기', '', function () {
+            var to = sel.value; if (to === u.storage) return;
+            if (!confirm(u.username + ' 의 파일 ' + size(u.usage) + ' 를 ' + to.toUpperCase() + ' 로 옮길까요? 옮기는 동안 이 회원은 업로드할 수 없습니다.')) { sel.value = u.storage; return; }
+            go.disabled = true; sel.disabled = true; go.textContent = '옮기는 중…';
+            fetch('/api/drive/admin/storage', { method: 'POST', credentials: 'same-origin', headers: { Authorization: 'Bearer ' + DT, 'Content-Type': 'application/json' }, body: JSON.stringify({ user: u.id, storage: to }) })
+                .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || '실패'); return j; }); })
+                .then(function () { u.storage = to; go.textContent = '옮김'; setTimeout(function () { go.textContent = '옮기기'; go.disabled = false; sel.disabled = false; }, 1500); })
+                .catch(function (e) { alert('옮기지 못했습니다. ' + e.message); sel.value = u.storage; go.textContent = '옮기기'; go.disabled = false; sel.disabled = false; });
+        });
+        box.appendChild(sel); box.appendChild(go); c.appendChild(box);
+        // 행을 누르면 폴더가 열리므로 이 칸의 클릭은 행까지 전달하지 않음
+        c.addEventListener('click', function (e) { e.stopPropagation(); });
+        c.addEventListener('keydown', function (e) { e.stopPropagation(); });
         return c;
     }
     function driveFolder(folderId) {
