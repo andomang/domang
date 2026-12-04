@@ -44,8 +44,7 @@ public class LoginModel : PageModel
         {
             TempData["ToastMsg"] = "로그인 시도가 너무 많습니다. 5분 후 다시 시도해주세요.";
             TempData["ToastType"] = "error";
-            string lockRef = Request.Headers["Referer"].ToString();
-            return Redirect(string.IsNullOrEmpty(lockRef) ? "/" : lockRef);
+            return Redirect(BackUrl());
         }
 
         // 아이디 소문자 정규화 + 공백 제거
@@ -65,8 +64,7 @@ public class LoginModel : PageModel
                 : "아이디 또는 비밀번호가 올바르지 않습니다.";
             TempData["ToastMsg"] = msg;
             TempData["ToastType"] = "error";
-            string failRef = Request.Headers["Referer"].ToString();
-            return Redirect(string.IsNullOrEmpty(failRef) ? "/" : failRef);
+            return Redirect(BackUrl());
         }
 
         // 로그인 성공 시 실패 기록 초기화
@@ -114,7 +112,19 @@ public class LoginModel : PageModel
         TempData["ToastType"] = "success";
 
         // Referer가 있으면 이전 페이지로, 없으면 홈으로
+        return Redirect(BackUrl());
+    }
+
+    /// <summary>
+    /// 이전 페이지 주소 — Referer 가 우리 사이트일 때만 그 경로로, 아니면 홈("/")
+    /// (외부 사이트가 Referer 를 꾸며 로그인 뒤 피싱 사이트로 보내는 '열린 리다이렉트' 방지)
+    /// </summary>
+    private string BackUrl()
+    {
         string referer = Request.Headers["Referer"].ToString();
-        return Redirect(string.IsNullOrEmpty(referer) ? "/" : referer);
+        if (Uri.TryCreate(referer, UriKind.Absolute, out var u) &&
+            string.Equals(u.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+            return u.PathAndQuery;   // 같은 사이트 → 경로만 사용 (호스트는 버림)
+        return "/";
     }
 }
