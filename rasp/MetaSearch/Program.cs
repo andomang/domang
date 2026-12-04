@@ -1616,6 +1616,11 @@ app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
                                  "/pokemon", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
         Url(path);
 
+    // 개발 노트 목록 + 글 (글마다 작성일)
+    Url("/notes");
+    foreach (var note in MetaSearch.Pages.NoteStore.All)
+        Url("/notes/" + note.Slug, note.Date.ToString("yyyy-MM-dd"));
+
     // 커뮤니티 게시글 전체 (게시글마다 따로 검색에 나오게, 최근 글 먼저 최대 5000개)
     try
     {

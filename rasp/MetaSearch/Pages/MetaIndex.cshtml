@@ -69,6 +69,7 @@
         <header class="topbar">
             <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>domang.org</a>
             <div class="top-actions">
+                <partial name="_SiteNav" model='@("projects")' />
                 <button type="button" class="theme-btn" id="themeBtn" aria-label="다크 모드로 바꾸기">
                     <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
                     <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
@@ -100,10 +101,30 @@
                 <div>
                     <ul class="feats">
                         <li><h3>4대 엔진 통합 검색</h3><p>Google, Naver, Daum, Brave 4개 검색엔진을 병렬로 크롤링하여 RRF(Reciprocal Rank Fusion) 알고리즘으로 결합합니다.</p></li>
-                        <li><h3>AI 결과 재정렬</h3><p>Claude AI가 검색 의도를 분석하고, 결과의 관련성을 평가하여 최적 순서로 재정렬합니다. 관련 검색어도 자동 추천합니다.</p></li>
+                        <li><h3>AI 결과 재정렬</h3><p>언어 모델(LLM)이 검색 의도를 분석하고, 결과의 관련성을 평가하여 최적 순서로 재정렬합니다. 관련 검색어도 자동 추천합니다.</p></li>
                         <li><h3>개인화 엔진 가중치</h3><p>사용자의 클릭 패턴과 검색 키워드 분야에 따라 엔진별 가중치가 자동으로 조정되어 점점 더 나은 결과를 제공합니다.</p></li>
                         <li><h3>인기검색어 TOP10 &amp; 트렌드</h3><p>실시간 인기검색어 순위와 트렌드를 DB 캐싱으로 빠르게 제공합니다. 자동완성 검색어 추천도 지원합니다.</p></li>
                     </ul>
+                </div>
+            </section>
+
+            <!-- 만든 이유 -->
+            <section class="block">
+                <h2>만든 이유</h2>
+                <div class="text">
+                    <p>검색엔진마다 잘 찾는 분야가 다릅니다. 맛집이나 생활 정보는 네이버와 다음이, 개발 문서나 해외 자료는 구글과 Brave가 강한 편입니다. 그래서 같은 내용을 찾으려고 검색창 서너 개를 번갈아 여는 일이 많았습니다.</p>
+                    <p>Meta Search는 이 번거로움을 줄이려고 만들었습니다. 검색어를 한 번 입력하면 네 엔진에 동시에 묻고, 결과를 하나의 목록으로 합쳐 보여 줍니다. 여러 엔진이 함께 위쪽에 올린 결과일수록 앞에 오기 때문에, 한 엔진만 볼 때보다 한쪽에 치우친 결과가 덜 눈에 띕니다.</p>
+                </div>
+            </section>
+
+            <!-- 사용 방법 -->
+            <section class="block">
+                <h2>사용 방법</h2>
+                <div class="text">
+                    <p><strong>1. 검색</strong> — 첫 화면 검색창에 검색어를 넣으면 네 엔진의 결과를 합친 통합 순위가 나옵니다. 입력하는 동안 자동완성 검색어도 함께 보여 줍니다.</p>
+                    <p><strong>2. 엔진별 비교</strong> — 결과 위의 탭(전체·구글·네이버·다음·Brave)을 누르면 각 엔진이 원래 보여 준 순서를 그대로 볼 수 있어, 통합 순위와 나란히 비교할 수 있습니다.</p>
+                    <p><strong>3. 로그인하면</strong> — 마음에 드는 결과를 북마크로 저장하고, 내 검색 통계를 대시보드에서 볼 수 있습니다. 자주 누르는 엔진의 결과가 조금씩 더 앞에 오도록 가중치도 저절로 조정됩니다.</p>
+                    <p><strong>4. 인기 검색어</strong> — 첫 화면의 인기 검색어 TOP10과 실시간 트렌드로 요즘 많이 찾는 주제를 바로 확인할 수 있습니다.</p>
                 </div>
             </section>
 
@@ -117,10 +138,32 @@
                     <table class="stack">
                         <tr><th scope="row">서버</th><td>ASP.NET Core 8 · Razor Pages</td></tr>
                         <tr><th scope="row">데이터</th><td>PostgreSQL · Dapper</td></tr>
-                        <tr><th scope="row">AI</th><td>Claude API</td></tr>
+                        <tr><th scope="row">AI</th><td>Groq API (오픈 LLM)</td></tr>
                         <tr><th scope="row">화면</th><td>Tailwind CSS</td></tr>
-                        <tr><th scope="row">운영</th><td>Raspberry Pi 4 · Nginx · Cloudflare Tunnel</td></tr>
+                        <tr><th scope="row">운영</th><td>Raspberry Pi 4 · Kestrel · Cloudflare Tunnel</td></tr>
                     </table>
+                </div>
+            </section>
+
+            <!-- 순위를 합치는 방법 -->
+            <section class="block">
+                <h2>순위를 합치는 방법</h2>
+                <div class="text">
+                    <p>엔진마다 점수 기준이 달라서 점수를 그대로 더할 수는 없습니다. 그래서 점수 대신 <strong>순위</strong>만 씁니다. 각 결과는 엔진에서의 순위가 높을수록 큰 점수(1 ÷ (60 + 순위))를 받고, 네 엔진에서 받은 점수를 더해 최종 순서를 정합니다. 이 방식을 RRF(Reciprocal Rank Fusion)라고 합니다.</p>
+                    <p>여러 엔진에 동시에 나온 결과는 점수가 쌓여 자연스럽게 위로 올라오고, 한 엔진에서만 1위인 결과도 너무 묻히지 않습니다. 실제로 엔진별 순위와 통합 순위의 품질을 nDCG·MRR 같은 지표로 비교한 결과는 <a href="/metasearch/report" class="u">성능 평가 리포트</a>에서 볼 수 있고, 자세한 계산 과정은 <a href="/notes/rrf-search-ranking" class="u">개발 노트</a>에 정리해 두었습니다.</p>
+                </div>
+            </section>
+
+            <!-- 자주 묻는 질문 -->
+            <section class="block">
+                <h2>자주 묻는 질문</h2>
+                <div class="text">
+                    <ul class="feats">
+                        <li><h3>회원가입을 해야 쓸 수 있나요?</h3><p>아니요. 검색과 인기 검색어는 로그인 없이 누구나 쓸 수 있습니다. 북마크·대시보드·개인화처럼 기록이 필요한 기능만 로그인이 필요합니다.</p></li>
+                        <li><h3>검색 기록은 얼마나 저장되나요?</h3><p>인기 검색어 집계와 개인화에 쓰는 검색 기록은 7일이 지나면 자동으로 지워집니다. 자세한 내용은 개인정보처리방침에 적어 두었습니다.</p></li>
+                        <li><h3>결과가 원래 검색엔진과 왜 다른가요?</h3><p>네 엔진의 결과를 하나로 합쳐 다시 순서를 매기기 때문입니다. 특정 엔진의 원래 순서가 필요하면 결과 위의 엔진 탭을 누르면 됩니다.</p></li>
+                        <li><h3>AI는 어디에 쓰나요?</h3><p>상위 결과를 검색 의도에 맞게 다시 정렬하고 관련 검색어를 추천하는 데 씁니다. Groq에서 실행되는 공개 언어 모델(오픈 LLM)을 사용합니다.</p></li>
+                    </ul>
                 </div>
             </section>
 
@@ -139,6 +182,7 @@
                     <li><a href="/pokeindex"><b>포켓몬스터 아스테라</b><span>브라우저 팬게임<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/driveindex"><b>Cloud Drive</b><span>개인 클라우드 드라이브<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                     <li><a href="/ottindex"><b>OTT Multi-View</b><span>Windows 데스크톱 앱<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/notes"><b>개발 노트</b><span>서버 운영·개발 기록<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
                 </ul>
             </nav>
 
