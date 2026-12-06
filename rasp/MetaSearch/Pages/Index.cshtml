@@ -83,7 +83,7 @@
     </div>
 
     <!-- 실시간 인기검색어 TOP 10 -->
-    <div class="mt-12 w-full max-w-2xl">
+    <div class="mt-12 w-full max-w-2xl" id="trendBox">
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700">
                 <h3 class="font-bold text-gray-800 dark:text-white flex items-center gap-2">
@@ -531,7 +531,8 @@
             document.getElementById('trendUpdated').textContent = '오늘 총 ' + data.todayTotal + '회 검색';
         })
         .catch(function() {
-            document.getElementById('trendList').innerHTML = '<div class="text-sm text-gray-400 text-center py-6">불러오기 실패</div>';
+            // 불러오지 못하면 상자째 숨김: 검색엔진 수집기는 /api/ 를 못 불러와서(robots.txt) 예전엔 "불러오기 실패" 문구가 검색 결과 설명에 들어갔음
+            document.getElementById('trendBox').hidden = true;
         });
     })();
 </script>

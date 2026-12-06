@@ -136,7 +136,8 @@
     <meta name="description" content="@seoDesc" />
     <meta name="keywords" content="메타서치,메타검색,통합검색,검색엔진,meta search,metasearch,구글검색,네이버검색,다음검색,Brave 검색,인기검색어,실시간 트렌드" />
     <meta name="author" content="Meta Search" />
-    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    @* 회원가입·계정 찾기처럼 검색으로 들어와 볼 내용이 없는 화면은 ViewData["NoIndex"] = true 로 검색 결과에서 뺌 (링크는 따라감) *@
+    <meta name="robots" content="@(ViewData["NoIndex"] is true ? "noindex, follow" : "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1")" />
     @* 대표 주소: 각 페이지 자기 주소 (예전엔 모든 페이지가 메인 "/"을 가리켜 커뮤니티·리포트 등이 검색에 따로 안 잡혔음). 예전 도메인으로 와도 domang.org로 모음 *@
     <link rel="canonical" href="https://domang.org@(seoPath)" />
 

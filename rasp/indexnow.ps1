@@ -44,6 +44,7 @@ foreach ($ep in @('https://searchadvisor.naver.com/indexnow', 'https://www.bing.
 
 # --- 4) 둘 다 받아 줬을 때만 '보냄'으로 기록 (실패하면 다음 배포 때 다시 보냄) ---
 if ($okAll) {
-    $all = @($sent + $new | Sort-Object -Unique)
-    [IO.File]::WriteAllLines($sentFile, $all, (New-Object Text.UTF8Encoding($false)))
+    # 주의: $all 이라 쓰면 위의 -All 스위치 변수와 같은 이름(대소문자 무시)이라 오류남
+    $merged = @($sent + $new | Sort-Object -Unique)
+    [IO.File]::WriteAllLines($sentFile, [string[]]$merged, (New-Object Text.UTF8Encoding($false)))
 }
