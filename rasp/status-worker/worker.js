@@ -53,6 +53,7 @@ async function check(env) {
 }
 
 // /health 가 200 이고 {"ok":true} 면 정상
+// 실패하면 이유(응답 코드·본문 앞부분·오류)를 로그에 남김 → 대시보드 Observability 에서 원인 확인
 async function probe() {
   try {
     const r = await fetch(TARGET, {
@@ -60,10 +61,14 @@ async function probe() {
       headers: { 'User-Agent': 'domang-status-monitor/1.0 (cloudflare-worker)' },
       cf: { cacheTTL: 0 },   // 캐시된 응답이면 죽어도 200 이 나오므로 캐시 안 씀
     });
-    if (r.status !== 200) return false;
-    const j = await r.json();
-    return j.ok === true;
-  } catch {
+    const text = await r.text();
+    if (r.status !== 200) { console.log('health 실패: HTTP ' + r.status + ' ' + text.slice(0, 200)); return false; }
+    let ok = false;
+    try { ok = JSON.parse(text).ok === true; } catch { /* JSON 이 아니면 (보안 확인 페이지 등) 실패 */ }
+    if (!ok) console.log('health 실패: 200 이지만 내용이 다름 ' + text.slice(0, 200));
+    return ok;
+  } catch (e) {
+    console.log('health 실패: ' + (e && e.message));
     return false;
   }
 }
