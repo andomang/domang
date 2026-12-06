@@ -1,0 +1,352 @@
+@page "/status"
+@model StatusModel
+@using MetaSearch.Services
+@{
+    Layout = null;
+    var r = Model.Report;
+    // 한국 시간 변환 (서버는 UTC 로 기록)
+    var kst = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Korea Standard Time" : "Asia/Seoul");
+    DateTime ToKst(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), kst);
+    var today = ToKst(DateTime.UtcNow).Date;
+
+    // 판정: 기록 없음(DB 못 읽음·측정 전) / 측정 멈춤 / 응답 없는 서비스 있음 / 모두 정상
+    var downs = r?.Services.Where(s => s.Ok == false).ToList() ?? new List<ServiceStatus>();
+    string state = r == null || r.LastSampleUtc == null ? "none" : r.Stale ? "stale" : downs.Count > 0 ? "down" : "ok";
+    string verdict = state switch
+    {
+        "ok" => "모든 서비스 정상",
+        "down" => downs.Count == 1 ? $"{downs[0].Name} 응답 없음" : $"서비스 {downs.Count}곳 응답 없음",
+        "stale" => "점검 기록이 멈춤",
+        _ => "점검 기록 없음",
+    };
+    string sealWord = state switch { "ok" => "이상 없음", "down" => "점검 필요", "stale" => "점검 중단", _ => "기록 없음" };
+    string lastTime = r?.LastSampleUtc == null ? "--:--" : ToKst(r.LastSampleUtc.Value).ToString("HH:mm");
+    string lastDate = r?.LastSampleUtc == null ? "" : ToKst(r.LastSampleUtc.Value).ToString("MM.dd");
+
+    // 서비스 평균 가동률 (측정한 기간 기준)
+    var ups = r?.Services.Where(s => s.Uptime90 != null).Select(s => s.Uptime90.Value).ToList() ?? new List<double>();
+    double? avgUp = ups.Count == 0 ? null : ups.Average();
+    string Pct(double? v) => v == null ? "—" : v.Value >= 0.99995 ? "100%" : (v.Value * 100).ToString("0.00") + "%";
+
+    // 점검 범위 머리줄: 측정 시작일(90일 전보다 늦으면 그날) – 오늘
+    var since = r?.Since == null ? today : (r.Since.Value > today.AddDays(-89) ? r.Since.Value : today.AddDays(-89));
+    int measuredDays = (today - since).Days + 1;
+
+    // 일별 칸 등급: 측정 전 / 정상(99.9% 이상) / 일부 중단(95% 이상) / 중단
+    string Grade(double? up) => up == null ? "pre" : up >= 0.999 ? "ok" : up >= 0.95 ? "part" : "down";
+
+    // 서버 항목 값과 판정
+    var sv = r?.Server;
+    string Num(double? v, string unit, string fmt = "0") => v == null ? "—" : v.Value.ToString(fmt) + unit;
+}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>서버 상태 — 가동률·응답 시간 1분 점검 | domang</title>
+    <meta name="description" content="domang.org 서비스(포트폴리오·Meta Search·Cloud Drive·게임·개발 노트·데이터베이스)를 1분마다 점검한 기록입니다. 지금 상태, 응답 시간, 최근 90일 가동률을 보여 줍니다." />
+    <link rel="canonical" href="https://domang.org/status" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="domang" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content="https://domang.org/status" />
+    <meta property="og:title" content="domang 서버 상태" />
+    <meta property="og:description" content="라즈베리파이 한 대에서 도는 서비스 6곳을 1분마다 점검한 기록 — 지금 상태와 최근 90일 가동률." />
+    <!-- 탭 아이콘: domang D 로고, 이 프로젝트 색(청록) -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icons/d-status.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- 글꼴: Spoqa Han Sans Neo (메인 사이트의 Pretendard 와 다른, 이 프로젝트만의 서체) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
+    <style>
+        /* ── 점검표 세계: 종이·잉크·서식 괘선 + 상태색 3개 + 확인 도장 주홍 1개. 그림자·둥근 상자 없음 ── */
+        :root {
+            --paper: #fbfbf8; --ink: #1d2430; --ink-2: #4a5361; --ink-3: #6b7480;
+            --head: #e6ebe6;  /* 서식 머리칸 (회녹) */
+            --rule: #c9d1cb;  /* 1px 괘선 */
+            --rule-strong: #1d2430;
+            --ok: #2f6b4f; --part: #b07a0c; --down: #b3261e;
+            --pre: #eef0ec;   /* 측정 전 칸 */
+            --seal: #c7362a;  /* 인주: 확인 도장에만 */
+            color-scheme: light;
+        }
+        * { box-sizing: border-box; }
+        html { background: var(--paper); }
+        body {
+            margin: 0; color: var(--ink); background: var(--paper);
+            font-family: "Spoqa Han Sans Neo", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+            font-size: 15px; line-height: 1.55; word-break: keep-all;
+            font-variant-numeric: tabular-nums;
+            -webkit-font-smoothing: antialiased;
+        }
+        ::selection { background: var(--ink); color: var(--paper); }
+        a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+        a:hover { color: var(--seal); }
+        :focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+
+        .sheet { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
+
+        /* 머리줄: 서식 이름 · 점검 범위(사전의 guide words 처럼 지금 보는 범위를 이름으로) · 돌아가기 */
+        .masthead {
+            display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: baseline;
+            padding: 22px 0 12px; border-bottom: 2px solid var(--rule-strong);
+        }
+        .masthead .form-name { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; text-decoration: none; }
+        .masthead .range { color: var(--ink-2); font-size: 14px; }
+        .masthead .range b { color: var(--ink); font-weight: 500; }
+        .masthead nav { display: flex; gap: 18px; font-size: 14px; }
+        .masthead nav a { text-decoration: none; color: var(--ink-2); }
+        .masthead nav a:hover { color: var(--seal); text-decoration: underline; }
+
+        /* 판정 칸: 왼쪽 큰 한 줄, 오른쪽 도장 */
+        .verdict {
+            display: grid; grid-template-columns: 1fr 168px; gap: 32px; align-items: center;
+            padding: 36px 0 32px; border-bottom: 1px solid var(--rule);
+        }
+        .verdict h1 { margin: 0 0 10px; font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
+        .verdict[data-state="down"] h1 { color: var(--down); }
+        .verdict[data-state="stale"] h1, .verdict[data-state="none"] h1 { color: var(--part); }
+        .verdict .sub { margin: 0; color: var(--ink-2); font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+        .verdict .sub b { color: var(--ink); font-weight: 700; }
+
+        /* 확인 도장: 페이지에 단 하나. 상태가 바뀔 때만 다시 찍힘 */
+        .seal { width: 160px; height: 160px; justify-self: end; transform: rotate(-9deg); }
+        .seal svg { width: 100%; height: 100%; overflow: visible; }
+        .seal .ink { fill: none; stroke: var(--seal); }
+        .seal text { fill: var(--seal); font-family: inherit; }
+        .seal.press { animation: press .5s cubic-bezier(.16, 1, .3, 1) both; }
+        @@keyframes press {
+            0%   { transform: rotate(-9deg) scale(1.35); opacity: 0; filter: blur(3px); }
+            60%  { transform: rotate(-9deg) scale(.96); opacity: 1; filter: blur(0); }
+            100% { transform: rotate(-9deg) scale(1); opacity: 1; }
+        }
+        @@media (prefers-reduced-motion: reduce) { .seal.press { animation: none; } }
+
+        /* 본문: 왼쪽 서비스 점검표, 오른쪽 서버 점검 항목 */
+        .board { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; padding-top: 32px; }
+        h2 { margin: 0 0 12px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+
+        table.log { width: 100%; border-collapse: collapse; border-top: 2px solid var(--rule-strong); }
+        .log th, .log td { border-bottom: 1px solid var(--rule); padding: 12px 10px; text-align: left; vertical-align: middle; }
+        .log thead th { background: var(--head); font-size: 13px; font-weight: 500; color: var(--ink-2); padding: 8px 10px; white-space: nowrap; }
+        .log .num { text-align: right; white-space: nowrap; }
+        .log tbody th { font-weight: 500; white-space: nowrap; }
+        .log td.days-cell { width: 46%; }
+        .now { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 14px; }
+        .now i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--ok); }
+        .now.down { color: var(--down); font-weight: 700; } .now.down i { background: var(--down); }
+        .now.unknown { color: var(--ink-3); } .now.unknown i { background: var(--rule); }
+
+        /* 90칸 일별 기록: 칸 하나 = 하루. 칸 사이 1px 는 종이색 (괘선처럼 보이게) */
+        .days { display: grid; grid-template-columns: repeat(90, minmax(0, 1fr)); gap: 1px; height: 26px; }
+        .days span { background: var(--pre); }
+        .days .ok { background: var(--ok); }
+        .days .part { background: var(--part); }
+        .days .down { background: var(--down); }
+        .days span:hover { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+        .days-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+
+        .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+        .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
+        /* 서버 점검 항목: 항목 | 값 | 판정 */
+        .server { border-top: 2px solid var(--rule-strong); margin: 0; }
+        .server div { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+        .server dt { color: var(--ink-2); font-size: 14px; }
+        .server dd { margin: 0; font-weight: 700; text-align: right; }
+        .server .note { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); }
+        .server .warn { color: var(--down); }
+
+        /* 점검 방식: 안·밖 두 칸 */
+        .method { margin-top: 48px; border-top: 2px solid var(--rule-strong); display: grid; grid-template-columns: 1fr 1fr 1fr; }
+        .method section { padding: 18px 24px 4px 0; }
+        .method section + section { padding-left: 24px; border-left: 1px solid var(--rule); }
+        .method h3 { margin: 0 0 6px; font-size: 15px; }
+        .method p { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; max-width: 42ch; }
+
+        .foot { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--ink-3); }
+
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+        /* 좁은 화면: 오른쪽 칸을 아래로, 표 한 줄을 두 줄로 */
+        @@media (max-width: 960px) {
+            .board { grid-template-columns: 1fr; }
+            .method { grid-template-columns: 1fr; }
+            .method section + section { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+        }
+        @@media (max-width: 720px) {
+            .sheet { padding: 0 16px 48px; }
+            .masthead { grid-template-columns: 1fr auto; }
+            .masthead .range { grid-column: 1 / -1; grid-row: 2; }
+            .verdict { grid-template-columns: 1fr 104px; gap: 16px; padding: 24px 0; }
+            .verdict h1 { font-size: 28px; }
+            .seal { width: 104px; height: 104px; }
+            .log thead { display: none; }
+            .log tbody tr { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+            .log tbody th, .log tbody td { border: 0; padding: 0; }
+            .log td.days-cell { grid-column: 1 / -1; width: auto; margin-top: 6px; }
+            .log .col-ms { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sheet">
+        <!-- 머리줄 -->
+        <header class="masthead">
+            <a href="/statusindex" class="form-name">domang 서버 점검부</a>
+            <div class="range">점검 범위 <b>@since.ToString("yyyy.MM.dd")</b> – <b>@today.ToString("yyyy.MM.dd")</b> · @(measuredDays)일째 기록</div>
+            <nav aria-label="사이트">
+                <a href="/statusindex">소개</a>
+                <a href="/">domang.org</a>
+            </nav>
+        </header>
+
+        <main id="board-root" data-state="@state">
+            <!-- 판정 + 도장 -->
+            <section class="verdict" data-state="@state" aria-live="polite">
+                <div>
+                    <h1>@verdict</h1>
+                    <p class="sub">
+                        <span>서비스 평균 가동률 <b>@Pct(avgUp)</b></span>
+                        <span>마지막 점검 <b>@lastTime</b> · 1분마다</span>
+                    </p>
+                </div>
+                <div class="seal press" aria-hidden="true">
+                    <svg viewBox="0 0 120 120">
+                        <defs>
+                            <!-- 인주 번짐: 테두리를 아주 살짝 흔듦 -->
+                            <filter id="smudge"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="7" /><feDisplacementMap in="SourceGraphic" scale="1.6" /></filter>
+                            <path id="arc" d="M 24 60 A 36 36 0 0 1 96 60" />
+                        </defs>
+                        <g filter="url(#smudge)">
+                            <circle class="ink" cx="60" cy="60" r="55" stroke-width="4" />
+                            <circle class="ink" cx="60" cy="60" r="48" stroke-width="1.2" />
+                            <text font-size="9" font-weight="700" letter-spacing="2"><textPath href="#arc" startOffset="50%" text-anchor="middle">DOMANG 점검</textPath></text>
+                            <text x="60" y="68" font-size="17" font-weight="700" text-anchor="middle">@sealWord</text>
+                            <line class="ink" x1="30" y1="76" x2="90" y2="76" stroke-width="1" />
+                            <text x="60" y="90" font-size="10" font-weight="500" text-anchor="middle">@lastDate @lastTime</text>
+                        </g>
+                    </svg>
+                </div>
+            </section>
+
+            <div class="board">
+                <!-- 서비스 점검표 -->
+                <section aria-labelledby="h-svc">
+                    <h2 id="h-svc">서비스 점검</h2>
+                    @if (r == null)
+                    {
+                        <p>점검 기록을 불러오지 못했습니다. 데이터베이스가 응답하지 않는 중일 수 있습니다. 잠시 후 새로고침해 주세요.</p>
+                    }
+                    else
+                    {
+                        <table class="log">
+                            <thead>
+                                <tr><th scope="col">점검 대상</th><th scope="col">지금</th><th scope="col" class="num col-ms">응답</th><th scope="col" class="num">가동률</th><th scope="col">최근 90일 (하루 한 칸)</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in r.Services)
+                                {
+                                    var cls = s.Ok == null ? "unknown" : s.Ok.Value ? "" : "down";
+                                    var word = s.Ok == null ? "확인 안 됨" : s.Ok.Value ? "정상" : "응답 없음";
+                                    int okDays = s.Days.Count(d => Grade(d.Uptime) == "ok"), partDays = s.Days.Count(d => Grade(d.Uptime) == "part"), downDays = s.Days.Count(d => Grade(d.Uptime) == "down");
+                                    <tr>
+                                        <th scope="row">@s.Name</th>
+                                        <td><span class="now @cls"><i></i>@word</span></td>
+                                        <td class="num col-ms">@(s.Ms == null || s.Ok == false ? "—" : s.Ms + "ms")</td>
+                                        <td class="num">@Pct(s.Uptime90)</td>
+                                        <td class="days-cell">
+                                            <div class="days" role="img" aria-label="@($"{s.Name} 최근 90일: 정상 {okDays}일, 일부 중단 {partDays}일, 중단 {downDays}일")">
+                                                @foreach (var d in s.Days)
+                                                {
+                                                    var g = Grade(d.Uptime);
+                                                    <span class="@g" title="@($"{d.Day:MM.dd} · " + (d.Uptime == null ? "측정 전" : $"가동률 {Pct(d.Uptime)}" + (d.AvgMs == null ? "" : $" · 평균 {d.AvgMs}ms")))"></span>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <div class="days-axis" aria-hidden="true"><span>90일 전</span><span>오늘</span></div>
+                        <ul class="legend">
+                            <li><i style="background:var(--ok)"></i>정상 (99.9% 이상)</li>
+                            <li><i style="background:var(--part)"></i>일부 중단</li>
+                            <li><i style="background:var(--down)"></i>중단 (95% 미만)</li>
+                            <li><i style="background:var(--pre)"></i>측정 전</li>
+                        </ul>
+                    }
+                </section>
+
+                <!-- 서버 점검 항목 -->
+                <section aria-labelledby="h-srv">
+                    <h2 id="h-srv">서버 점검 · 라즈베리파이 4</h2>
+                    <dl class="server">
+                        <div><dt>CPU 사용률</dt><dd>@Num(sv?.Cpu, "%")</dd></div>
+                        <div><dt>메모리 사용률</dt><dd>@Num(sv?.Mem, "%")</dd></div>
+                        <div><dt>CPU 온도</dt><dd class="@(sv?.Temp >= 75 ? "warn" : "")">@Num(sv?.Temp, "℃", "0.0")</dd><span class="note">75℃ 넘으면 경고</span></div>
+                        <div><dt>SSD 사용량</dt><dd>@Num(sv?.DiskRoot, "%")</dd><span class="note">운영체제·관리용 파일</span></div>
+                        <div><dt>HDD</dt><dd class="@(sv?.HddMounted == false ? "warn" : "")">@(sv?.HddMounted == null ? "—" : sv.HddMounted.Value ? Num(sv.DiskHdd, "% 사용") : "연결 끊김")</dd><span class="note">회원 드라이브 파일 · 1TB</span></div>
+                        <div><dt>전원 전압</dt><dd class="@(sv?.Undervolt == true ? "warn" : "")">@(sv?.Undervolt == null ? "—" : sv.Undervolt.Value ? "부족" : "정상")</dd></div>
+                    </dl>
+                </section>
+            </div>
+        </main>
+
+        <!-- 점검 방식 -->
+        <div class="method">
+            <section>
+                <h3>안에서 1분마다 직접 잼</h3>
+                <p>서버 안의 점검 작업이 서비스 다섯 곳과 데이터베이스에 접속해 응답과 시간을 재고, CPU·온도·디스크·전압을 기록합니다. 기록은 90일 동안 보관합니다.</p>
+            </section>
+            <section>
+                <h3>밖에서 1분마다 한 번 더</h3>
+                <p>서버가 통째로 멈추면 안에서 재는 작업도 같이 멈춥니다. 그래서 Cloudflare 서버가 따로 1분마다 사이트에 접속해 확인합니다.</p>
+            </section>
+            <section>
+                <h3>2분 연속 실패하면 알림</h3>
+                <p>응답이 2분 연속 없으면 운영자에게 텔레그램 알림이 가고, 복구되면 멈춘 시간과 함께 다시 알립니다. 기록이 비어 있는 분은 중단으로 계산합니다.</p>
+            </section>
+        </div>
+
+        <footer class="foot">
+            <span>&copy; 2026 안도영</span>
+            <a href="/statusindex">이 페이지를 만든 과정</a>
+            <a href="/notes">개발 노트</a>
+            <a href="https://github.com/andomang/domang">GitHub</a>
+        </footer>
+    </div>
+
+    <script>
+        // 1분마다 이 페이지를 다시 받아 점검 결과만 바꿔 끼움. 판정이 바뀌었을 때만 도장을 다시 찍음
+        (function () {
+            var root = document.getElementById('board-root');
+            var fails = 0;   // 연속으로 새 결과를 못 받은 횟수
+            // 서버가 통째로 멈추면 새 결과가 안 오므로, 옛 '정상' 판정을 그대로 두지 않고 2번 연속 실패하면 화면에 알림
+            function failed() {
+                if (++fails < 2) return;
+                var v = root.querySelector('.verdict'), h = root.querySelector('.verdict h1');
+                if (v) v.setAttribute('data-state', 'stale');
+                if (h) h.textContent = '서버에 연결할 수 없음';
+                root.setAttribute('data-state', 'offline');   // 다시 연결되면 '판정 바뀜'으로 쳐서 도장을 새로 찍음
+            }
+            setInterval(function () {
+                if (document.hidden) return;   // 보이지 않는 탭에서는 쉬기
+                fetch(location.pathname, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (html) {
+                    var doc = html && new DOMParser().parseFromString(html, 'text/html');
+                    var next = doc && doc.getElementById('board-root');
+                    if (!next) { failed(); return; }
+                    fails = 0;
+                    var changed = next.getAttribute('data-state') !== root.getAttribute('data-state');
+                    if (!changed) { var s = next.querySelector('.seal'); if (s) s.classList.remove('press'); }
+                    root.replaceWith(next);
+                    root = next;
+                    var range = doc.querySelector('.masthead .range');
+                    if (range) document.querySelector('.masthead .range').replaceWith(range);
+                }).catch(failed);
+            }, 60000);
+        })();
+    </script>
+</body>
+</html>

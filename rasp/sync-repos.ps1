@@ -19,11 +19,19 @@ $driveFiles = @('rasp/MetaSearch/DriveApi.cs', 'rasp/MetaSearch/Services/DriveSe
   'rasp/MetaSearch/Pages/Drive.cshtml', 'rasp/MetaSearch/Pages/Drive.cshtml.cs',
   'rasp/MetaSearch/Pages/DriveFiles.cshtml', 'rasp/MetaSearch/Pages/DriveFiles.cshtml.cs',
   'rasp/MetaSearch/Pages/DriveIndex.cshtml', 'rasp/MetaSearch/Pages/DriveIndex.cshtml.cs')
+# 서버 상태(모니터링) 파일 (메타서치 쪽에서는 빠짐)
+$statusFiles = @('rasp/MetaSearch/Services/StatusMonitor.cs',
+  'rasp/MetaSearch/Pages/Status.cshtml', 'rasp/MetaSearch/Pages/Status.cshtml.cs',
+  'rasp/MetaSearch/Pages/StatusIndex.cshtml', 'rasp/MetaSearch/Pages/StatusIndex.cshtml.cs',
+  'rasp/status-worker')
+# 메타서치에서 뺄 파일 = 드라이브 + 서버 상태
+$splitOut = $driveFiles + ($statusFiles | Where-Object { $_ -like 'rasp/MetaSearch/*' })
 # 저장소별: 원본 경로, 앞에서 떼어 낼 경로, 뺄 파일(정규식), 덮어쓸 README·CHANGELOG 폴더, 건드리지 않을 폴더
 $comps = @(
   @{ repo = 'pokemon_astera'; src = @('pokemon'); strip = 'pokemon/'; exclude = '^pokemon/AI_HANDOFF_PROMPT\.md$'; docs = $null; keep = @() },
   @{ repo = 'drive'; src = $driveFiles; strip = 'rasp/MetaSearch/'; exclude = '^$'; docs = 'rasp/repos/drive'; keep = @() },
-  @{ repo = 'meta-search'; src = @('rasp/MetaSearch'); strip = 'rasp/MetaSearch/'; exclude = '^(' + (($driveFiles | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'; docs = 'rasp/repos/meta-search'; keep = @('legacy/') }
+  @{ repo = 'server-status'; src = $statusFiles; strip = 'rasp/'; exclude = '^$'; docs = 'rasp/repos/server-status'; keep = @() },
+  @{ repo = 'meta-search'; src = @('rasp/MetaSearch'); strip = 'rasp/MetaSearch/'; exclude = '^(' + (($splitOut | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'; docs = 'rasp/repos/meta-search'; keep = @('legacy/') }
 )
 
 foreach ($c in $comps) {

@@ -80,6 +80,10 @@ builder.Services.AddSingleton<ConnectionTracker>();
 // 접속자 텔레그램 알림 (IP당 하루 1회)
 builder.Services.AddSingleton<VisitorNotifier>();
 
+// 서버 상태 모니터 (/status): 1분마다 서비스·DB·서버 상태를 재서 기록하고 장애를 텔레그램으로 알림
+builder.Services.AddSingleton<StatusMonitor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<StatusMonitor>());
+
 // 이메일 인증 서비스 (SMTP)
 builder.Services.AddSingleton<EmailService>();
 
@@ -1597,6 +1601,20 @@ app.MapPost("/api/account/find-pw/reset", (HttpContext ctx, DbService db) =>
     return Results.Json(new { result = "ok" });
 });
 
+// ── 상태 확인 (밖의 감시자 Cloudflare Worker 가 1분마다 부름) ─────────────────
+// 앱이 살아 있고 DB 가 응답하면 200, DB 가 죽었으면 503. 캐시되면 죽어도 200 이 나가므로 no-store
+app.MapGet("/health", (HttpContext ctx, DbService db) =>
+{
+    ctx.Response.Headers.CacheControl = "no-store";
+    try
+    {
+        using var conn = db.OpenConnection();
+        Dapper.SqlMapper.ExecuteScalar<int>(conn, "SELECT 1");
+        return Results.Json(new { ok = true });
+    }
+    catch { return Results.Json(new { ok = false, db = false }, statusCode: 503); }
+});
+
 // ── 사이트맵 (구글·네이버 제출용) ─────────────────────────────────────────
 // 서버가 요청 때마다 만듦 → 새 게시글이 바로 들어감 (예전 정적 sitemap.xml은 게시글이 빠져 있었고,
 //   이 코드는 옛 도메인 metasearch.kro.kr 로 적혀 있었는데 정적 파일에 가려 쓰이지도 않았음)
@@ -1611,9 +1629,9 @@ app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
         sb.AppendLine($"  <url><loc>{site}{path}</loc>{(lastmod != null ? $"<lastmod>{lastmod}</lastmod>" : "")}</url>");
 
     // 고정 페이지: 메인 포트폴리오 → 프로젝트 소개 → 서비스
-    foreach (var path in new[] { "/", "/metaindex", "/pokeindex", "/driveindex", "/ottindex",
+    foreach (var path in new[] { "/", "/metaindex", "/pokeindex", "/driveindex", "/statusindex", "/ottindex",
                                  "/metasearch", "/metasearch/community", "/metasearch/report", "/metasearch/eval",
-                                 "/pokemon", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
+                                 "/pokemon", "/status", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
         Url(path);
 
     // 개발 노트 목록 + 글 (글마다 작성일)

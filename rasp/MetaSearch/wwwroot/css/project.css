@@ -26,6 +26,7 @@
 .p-drive { --accent: #2b7a3b; }
 .p-ott   { --accent: #d9480f; }
 .p-notes { --accent: #5b3fc4; }   /* 개발 노트 */
+.p-status { --accent: #0f7c86; }  /* 서버 상태 */
 
 /* 다크: 기기 설정(직접 고르지 않았을 때) */
 @media (prefers-color-scheme: dark) {
@@ -41,6 +42,7 @@
     :root:not([data-theme="light"]) .p-drive { --accent: #63d47a; }
     :root:not([data-theme="light"]) .p-ott   { --accent: #ff7a3d; }
     :root:not([data-theme="light"]) .p-notes { --accent: #a897ff; }
+    :root:not([data-theme="light"]) .p-status { --accent: #4cc4cc; }
 }
 /* 다크: 버튼으로 직접 고름 */
 :root[data-theme="dark"] {
@@ -55,6 +57,7 @@
 :root[data-theme="dark"] .p-drive { --accent: #63d47a; }
 :root[data-theme="dark"] .p-ott   { --accent: #ff7a3d; }
 :root[data-theme="dark"] .p-notes { --accent: #a897ff; }
+:root[data-theme="dark"] .p-status { --accent: #4cc4cc; }
 
 /* ── 기본 ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

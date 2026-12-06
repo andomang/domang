@@ -129,20 +129,25 @@ public class VisitorNotifier
             .Append($"🔗 유입: {(string.IsNullOrEmpty(refr) ? "직접 접속" : Esc(refr))}")
             .ToString();
 
-        _ = Task.Run(async () =>
+        _ = SendAsync(text);
+    }
+
+    /// <summary>텔레그램으로 HTML 메시지 전송 (방문 알림·서버 상태 알림이 같이 씀). 실패해도 예외를 던지지 않음.</summary>
+    public async Task<bool> SendAsync(string html)
+    {
+        if (!Enabled) return false;
+        try
         {
-            try
-            {
-                var c = _http.CreateClient();
-                c.Timeout = TimeSpan.FromSeconds(10);
-                await c.PostAsync($"https://api.telegram.org/bot{_token}/sendMessage",
-                    new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["chat_id"] = _chatId, ["text"] = text, ["parse_mode"] = "HTML",
-                        ["disable_web_page_preview"] = "true"
-                    }));
-            }
-            catch (Exception e) { _log.LogWarning("방문 알림 실패: {m}", e.Message); }
-        });
+            var c = _http.CreateClient();
+            c.Timeout = TimeSpan.FromSeconds(10);
+            var r = await c.PostAsync($"https://api.telegram.org/bot{_token}/sendMessage",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["chat_id"] = _chatId, ["text"] = html, ["parse_mode"] = "HTML",
+                    ["disable_web_page_preview"] = "true"
+                }));
+            return r.IsSuccessStatusCode;
+        }
+        catch (Exception e) { _log.LogWarning("텔레그램 전송 실패: {m}", e.Message); return false; }
     }
 }

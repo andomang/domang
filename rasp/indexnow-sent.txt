@@ -20,6 +20,7 @@ https://domang.org/notes/sd-card-failure-ssd-boot
 https://domang.org/notes/search-console-reports
 https://domang.org/notes/search-quality-evaluation
 https://domang.org/notes/search-snippet-load-failed
+https://domang.org/notes/server-status-monitoring
 https://domang.org/notes/ssh-brute-force-defense
 https://domang.org/notes/upload-security-checklist
 https://domang.org/notes/webforms-to-aspnet-core-8
@@ -27,3 +28,5 @@ https://domang.org/ottindex
 https://domang.org/pokeindex
 https://domang.org/pokemon
 https://domang.org/Privacy
+https://domang.org/status
+https://domang.org/statusindex
