@@ -13,6 +13,7 @@ https://domang.org/notes/drive-mobile-hidden-panel
 https://domang.org/notes/hdd-power-usb-hub
 https://domang.org/notes/hdd-uas-off
 https://domang.org/notes/indexnow-auto-submit
+https://domang.org/notes/outside-monitor-blocked-by-own-rule
 https://domang.org/notes/personal-cloud-drive-design
 https://domang.org/notes/pi4-home-server-overview
 https://domang.org/notes/rrf-search-ranking
