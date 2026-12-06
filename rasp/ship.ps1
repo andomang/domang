@@ -48,6 +48,8 @@ if (-not $NoDeploy) {
     }
     if (-not $ok) { throw '배포 후 사이트가 열리지 않습니다. 서버를 확인하세요. (GitHub 에는 올리지 않았습니다)' }
     Write-Host '[확인] 사이트 정상 (메인·게임 200)'
+    # 새 주소(새 개발 노트 등)를 네이버·빙에 바로 알림 (IndexNow). 실패해도 배포·릴리스는 계속
+    try { & 'C:\2026\meta\rasp\indexnow.ps1' } catch { Write-Host "[IndexNow] 건너뜀: $($_.Exception.Message)" }
 }
 
 # --- 4) 커밋·push ---
