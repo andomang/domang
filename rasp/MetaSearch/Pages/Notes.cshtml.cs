@@ -62,6 +62,7 @@ public static class NoteStore
             var tags = f.TryGetValue("tags", out var t) ? t.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : Array.Empty<string>();
             list.Add(new Note(slug, title, f.GetValueOrDefault("summary", ""), date, tags, body, Math.Max(1, (int)Math.Round(chars / 500.0))));
         }
+        // 최신 글 먼저. date 에 시각을 적으면(예: 2026-12-07 08:45) 같은 날 글도 쓴 순서대로 놓임 — 화면·사이트맵에는 날짜만 보임
         return list.OrderByDescending(n => n.Date).ThenBy(n => n.Slug).ToList();
     }
 }
