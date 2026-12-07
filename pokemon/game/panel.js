@@ -83,6 +83,8 @@ const Panel = {
     if (!this.el) return;
     const h = [];
     // 맨 위: domang.org 홈으로 나가는 링크 (모바일은 '설정' 버튼으로 이 패널을 열면 보임)
+    // 모바일: 패널이 아래 '설정' 버튼을 가려도 닫을 수 있게 맨 위에 닫기 (PC 에서는 CSS 로 숨김)
+    h.push('<button id="p-close" class="side-close" aria-label="설정 닫기">닫기 ✕</button>');
     h.push('<a class="home" href="/">← domang.org 홈</a>');
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
@@ -135,6 +137,7 @@ const Panel = {
     on('p-logout', 'click', () => { Account.logout(); toast('로그아웃했습니다'); this.render(); });
     on('p-admin', 'click', () => Admin.open());
     on('p-bug', 'click', () => BugReport.open());
+    on('p-close', 'click', () => document.body.classList.remove('show-side'));
     this.el.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
     this.el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => { this.capturing = b.dataset.key; this.render(); b.blur(); document.activeElement && document.activeElement.blur(); }));
     on('p-keyreset', 'click', () => { Input.map = { ...DEFAULT_KEYMAP }; Settings.save(); this.render(); });

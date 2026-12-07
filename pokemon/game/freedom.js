@@ -158,7 +158,9 @@ const DECOR_ACT = {
     await Game.open(new ShopScreen(stock.filter(k => ITEMS[k] && ITEMS[k].pr > 0)));
   },
   async orb() { await say(Flags.has('portal_seen') ? '빛나는 구슬이다. 시공 포탈과 같은 빛을 띠고 있다...' : '안에서 무언가 빛나는 구슬이다.'); },
-  async urn() { await say(pick(['오래된 항아리다. 안은 비어 있다.', '정성껏 가꾼 분재다.', '작은 화분에 꽃이 피어 있다.'])); },
+  // urn 은 식물 없는 빈 항아리, bonsai 는 작은 나무가 심긴 분재 (예전엔 둘이 같은 대사를 무작위로 써서 서로 바뀌어 나왔음)
+  async urn() { await say(pick(['오래된 항아리다. 안은 비어 있다.', '흙으로 빚은 항아리다. 손때가 묻어 있다.'])); },
+  async bonsai() { await say(pick(['정성껏 가꾼 분재다.', '가지가 멋지게 다듬어진 분재다.'])); },
   async hedge() { await say('잘 다듬어진 울타리다.'); },
   async ruin() { await say(['오래된 유적의 문이다.', '"바다 밑으로 가라앉았던 아스테라의 옛 문명..." 희미하게 글자가 남아 있다.']); },
 };
@@ -166,7 +168,7 @@ const DECOR_ACT = {
 const DECOR_MAP = {
   bench: 'bench', woodBench: 'bench', fountain: 'fountain', mailbox: 'mailbox', trash: 'trash', notice: 'notice',
   lamp: 'lamp', lampR: 'lamp', statue: 'statue', miniStatue: 'statue', clock: 'clock', shrine: 'shrine',
-  booth: 'stall', stallWhite: 'stall', stallYellow: 'stall', orb: 'orb', urn: 'urn', bonsai: 'urn',
+  booth: 'stall', stallWhite: 'stall', stallYellow: 'stall', orb: 'orb', urn: 'urn', bonsai: 'bonsai',
   hedgeH: 'hedge', hedgeBlock: 'hedge', ruinGate: 'ruin', spire: 'ruin', greySpire: 'ruin',
   flowerRed: 'flower', flowerMix: 'flower', pond: 'water',
   bigTree: 'tree', yellowTree: 'tree', wideTree: 'tree', bush: 'bush', yellowBush: 'bush', roundBush: 'bush',

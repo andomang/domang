@@ -79,6 +79,9 @@ const Touch = {
     });
     document.getElementById('tc-speed').addEventListener('click', () => { const l = [1, 2, 4, 8]; setSpeed(l[(l.indexOf(Game.speed) + 1) % l.length]); toast('게임 속도 ' + Game.speed + '배'); });
     document.getElementById('tc-panel').addEventListener('click', () => document.body.classList.toggle('show-side'));
+    // 패널이 열린 채 게임 화면을 누르면 패널을 닫음
+    const scr = document.getElementById('screen');
+    if (scr) scr.addEventListener('pointerdown', () => document.body.classList.remove('show-side'));
     // 버그 건의 (모바일에서도 바로 보이게 메뉴 줄에)
     document.getElementById('tc-bug').addEventListener('click', () => { if (!this.edit) BugReport.open(); });
     document.getElementById('tc-edit').addEventListener('click', () => {

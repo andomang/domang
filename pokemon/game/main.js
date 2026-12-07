@@ -1112,7 +1112,8 @@ async function boot() {
   const fit = () => {
     if (Game.noFit) return;
     const pw = document.getElementById('side') && document.getElementById('side').offsetWidth || 0;
-    const s = Math.max(1, Math.min((innerWidth - pw - 16) / SCREEN_W, (innerHeight - 24) / SCREEN_H));
+    // 세로 폰(폭 약 390px)은 1배(512px)보다 좁아서 예전엔 오른쪽이 잘렸음 → 1배 아래로도 줄임
+    const s = Math.max(0.3, Math.min((innerWidth - pw - 16) / SCREEN_W, (innerHeight - 24) / SCREEN_H));
     const k = s >= 2 ? Math.floor(s) : s;
     Game.canvas.style.width = SCREEN_W * k + 'px'; Game.canvas.style.height = SCREEN_H * k + 'px';
   };

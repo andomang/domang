@@ -72,6 +72,9 @@
     body.mobile #hint { display: none; }
     body.mobile #side { display: none; width: min(340px, 92vw); z-index: 15; box-shadow: -6px 0 20px rgba(0,0,0,.6); }
     body.mobile.show-side #side { display: block; }
+    /* 설정 패널 닫기: 모바일에서만, 스크롤해도 맨 위에 붙어 있음 */
+    #side .side-close { display: none; }
+    body.mobile #side .side-close { display: block; position: sticky; top: 0; z-index: 1; margin: -4px 0 8px auto; padding: 8px 14px; font-size: 15px; background: #a03030; }
     body.mobile #side input, body.mobile #side select, body.mobile #admin input, body.mobile #admin select { font-size: 16px; }
     #touch .tc-group { position: fixed; z-index: 12; display: flex; flex-direction: column; align-items: center; }
     #touch .tc-handle { font-size: 16px; color: rgba(255,255,255,.55); padding: 0 14px; line-height: 18px; background: rgba(0,0,0,.25); border-radius: 8px 8px 0 0; touch-action: none; }
