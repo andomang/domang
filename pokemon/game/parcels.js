@@ -15,8 +15,14 @@ const Parcels = {
   online() { return !!(window.Server && Server.enabled); },
   guest() { return !Account.user; },
   // 비회원이 이미 받은 소포 (서버에 기록이 없으니 저장 파일로 거름)
-  // shortcut: 새로 시작하거나 다른 기기면 또 받을 수 있음, 테스터 기간이 끝나면 비회원 지급을 막을 것
-  gotLocally(id) { return Flags.has('parcel_' + id); },
+  // shortcut: 다른 기기·브라우저 기록을 지우면 또 받을 수 있음, 테스터 기간이 끝나면 비회원 지급을 막을 것
+  //   저장 표시만으로는 다른 마을에서 또 받는 제보가 있어서, 이 기기(브라우저)에도 따로 기록해 둘 중 하나라도 있으면 막음
+  gotLocally(id) { return Flags.has('parcel_' + id) || this.deviceGot().includes(id); },
+  deviceGot() { try { return JSON.parse(localStorage.getItem('astera_parcels_got') || '[]'); } catch (e) { return []; } },
+  markGot(id) {
+    Flags.set('parcel_' + id);
+    try { const l = this.deviceGot(); if (!l.includes(id)) { l.push(id); localStorage.setItem('astera_parcels_got', JSON.stringify(l)); } } catch (e) { }
+  },
 
   async list() {
     const r = await Server.api('/api/astera/parcels');
@@ -83,7 +89,10 @@ SCRIPTS.mysteryGift = async function (w, c) {
     await say(['「' + p.title + '」'].concat(p.message ? [p.message] : []), { speaker: '소포' });
     if (!(await yesNo('이 소포를 받으시겠어요?', { speaker: S }))) { await say('알겠어요. 나중에 다시 오시면 드릴게요.', { speaker: S }); continue; }
     let res;
-    if (Parcels.guest()) { Flags.set('parcel_' + p.id); res = { ok: true, gift: p.gift }; }   // 비회원: 목록에 온 내용을 바로 받고 저장에 기록
+    if (Parcels.guest()) {
+      if (Parcels.gotLocally(p.id)) { await say('이미 받은 소포예요.', { speaker: S }); continue; }
+      Parcels.markGot(p.id); res = { ok: true, gift: p.gift };
+    }   // 비회원: 목록에 온 내용을 바로 받고 저장에 기록
     else {
       try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' })).json(); }
       catch (e) { res = { ok: false, error: '배송 시스템에 연결할 수 없어요.' }; }
