@@ -1062,6 +1062,8 @@ class StartMenu extends Win {
     const a = [];
     if (Flags.has('pokedex')) a.push(['포켓몬 도감', 'dex']);
     if (Player.party.length) a.push(['포켓몬', 'party']);
+    // 어디서나 PC 박스 (테스터 건의: 잡은 포켓몬을 센터까지 가지 않고 맡기기·데려오기). 포켓몬센터 PC 와 같은 기능
+    if (Player.party.length) a.push(['PC 박스', 'pc']);
     a.push(['가방', 'bag'], [Player.name, 'card'], ['저장', 'save'], ['설정', 'options'], ['닫기', 'close']);
     return a;
   }
@@ -1083,6 +1085,7 @@ class StartMenu extends Win {
     if (k === 'dex') await Game.open(new DexScreen());
     if (k === 'party') await Game.open(new PartyScreen({ mode: 'field' }));
     if (k === 'bag') await Game.open(new BagScreen({ mode: 'field' }));
+    if (k === 'pc' && Game.world) await SCRIPTS.pcBox(Game.world);
     if (k === 'card') { Audio2.se('GUI trainer card open'); await Game.open(new TrainerCard()); }
     if (k === 'options') { await Game.open(new OptionsScreen()); SaveSys.saveOptions(); }
     if (k === 'save') {
