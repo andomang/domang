@@ -515,7 +515,9 @@ class World {
   async warpToHeal() {
     await Game.fade(1, 16);
     const h = Player.lastHeal;
-    if (h.ret) Player.returnPoint = h.ret;
+    // 집으로 돌아온 경우(ret 없음)엔 나갈 곳을 비워 둠 → 문을 나서면 기본값(집 앞)으로 나감
+    //   (예전엔 전투한 곳의 나갈 위치가 남아 있어서 집에서 나오면 체육관 앞에 있었음)
+    Player.returnPoint = h.ret || null;
     this.load(h.map, h.x, h.y, 'up');
     await Game.fade(0, 16);
   }
@@ -636,7 +638,9 @@ async function startBattle(o) {
       Game.fadeA = 1;
       Player.party.forEach(m => m.heal());
       await w.warpToHeal();
-      Audio2.playBGM(mapBGM);
+      // 돌아온 곳의 음악 (실내에 음악이 없으면 바깥 맵 음악). 예전엔 전투한 곳 음악이 그대로 나왔음
+      const rp = Player.returnPoint;
+      Audio2.playBGM(w.def.bgm || (rp && MAPS[rp.map] && MAPS[rp.map].bgm) || mapBGM);
       await say(Player.name + J.eunneun(Player.name).slice(Player.name.length) + ' 서둘러 포켓몬을 회복시킬 수 있는 곳으로 돌아왔다...');
       w.setupFollower(true);
       return result;

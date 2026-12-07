@@ -3,6 +3,10 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.3.3 — 2026-12-08
+
+- 전투에서 져서 집으로 돌아오면 나갈 위치(returnPoint)를 비워 집 앞으로 나가게 하고, 돌아온 곳의 음악을 틀도록 수정
+
 ## 1.3.2 — 2026-12-07
 
 - 터치 컨트롤러 위치를 세로(astera_touchpos_port)·가로(astera_touchpos_land) 따로 저장하고, 화면 방향이 바뀌면 다시 배치
