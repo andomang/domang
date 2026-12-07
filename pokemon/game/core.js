@@ -114,6 +114,7 @@ const Input = {
     addEventListener('keydown', e => {
       const ae = document.activeElement;
       if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
+      if (e.ctrlKey || e.metaKey) return;   // Ctrl+S(빠른 저장) 같은 조합키는 게임 입력(S=아래)으로 받지 않음
       if (window.KeyCapture && window.KeyCapture(e)) { e.preventDefault(); return; }
       const k = this.map[e.code];
       if (!k) return;

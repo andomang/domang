@@ -20,6 +20,17 @@ const Touch = {
     for (const id of ['tc-pad', 'tc-btns', 'tc-sys']) { const e = document.getElementById(id); p[id] = { l: e.style.left, t: e.style.top }; }
     localStorage.setItem(this.posKey, JSON.stringify(p));
   },
+  // 방향패드·버튼 크기 (설정 → '컨트롤러 크기', 0.6~1.6배). 기기마다 손 크기·화면이 달라 이 기기(브라우저)에만 기억
+  size() { try { return clamp(+localStorage.getItem('astera_touchsize') || 1, 0.6, 1.6); } catch (e) { return 1; } },
+  setSize(v) { try { localStorage.setItem('astera_touchsize', v); } catch (e) { } this.applySize(); },
+  applySize() {
+    const s = this.size();
+    for (const id of ['tc-pad', 'tc-btns']) {
+      const e = document.getElementById(id); if (!e) continue;
+      e.style.transformOrigin = '0 0'; e.style.transform = s === 1 ? '' : 'scale(' + s + ')';
+      this.clampEl(e);   // 커져서 화면 밖으로 나가면 안쪽으로
+    }
+  },
   init() {
     // 확대/축소 방지
     const vp = document.querySelector('meta[name=viewport]');
@@ -41,9 +52,9 @@ const Touch = {
       '<div id="tc-btns" class="tc-group"><div class="tc-handle">⠿</div><div class="btns">' +
         '<button data-k="menu" class="x">X<small>메뉴</small></button><button data-k="A" class="a">A<small>결정</small></button>' +
         '<button data-k="B" class="b">B<small>취소·달리기</small></button><button data-k="run" class="y tog">Y<small>달리기</small></button></div></div>' +
-      '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="L">L</button><button data-k="R">R</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button><button id="tc-bug">건의</button></div></div>';
+      '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="L">L</button><button data-k="R">R</button><button id="tc-save">저장</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button><button id="tc-bug">건의</button></div></div>';
     document.body.appendChild(wrap);
-    this.place();
+    this.place(); this.applySize();
     this.bindPad(); this.bindButtons(); this.bindDrag();
   },
   // 지금 방향(세로/가로)에 맞는 위치: 그 방향에서 옮겨 둔 위치가 있으면 그것, 없으면 화면 크기로 기본 위치
@@ -65,9 +76,10 @@ const Touch = {
     const setDir = d => { if (d === cur) return; if (cur) this.release(cur); cur = d; if (d) { this.press(d); if (canBuzz()) navigator.vibrate(8); } };
     const move = (x, y) => {
       const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      let dx = x - cx, dy = y - cy; const dist = Math.hypot(dx, dy), max = r.width / 2 - 20;
+      const sc = this.size();   // 크기를 바꿨으면 화면 좌표 ↔ 패드 안 좌표가 sc배 차이
+      let dx = x - cx, dy = y - cy; const dist = Math.hypot(dx, dy), max = r.width / 2 - 20 * sc;
       if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
-      knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      knob.style.transform = 'translate(' + dx / sc + 'px,' + dy / sc + 'px)';
       if (dist < 14) { setDir(null); return; }
       setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     };
@@ -87,6 +99,8 @@ const Touch = {
       const up = () => { b.classList.remove('on'); this.release(k); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });
+    // 빠른 저장 (PC의 Ctrl+S 와 같음, panel.js quickSave). 메뉴를 열지 않고 바로 저장
+    document.getElementById('tc-save').addEventListener('click', () => { if (!this.edit) quickSave(); });
     document.getElementById('tc-speed').addEventListener('click', () => { const l = [1, 2, 4, 8]; setSpeed(l[(l.indexOf(Game.speed) + 1) % l.length]); toast('게임 속도 ' + Game.speed + '배'); });
     document.getElementById('tc-panel').addEventListener('click', () => document.body.classList.toggle('show-side'));
     // 패널이 열린 채 게임 화면을 누르면 패널을 닫음

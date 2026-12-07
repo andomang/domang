@@ -3,6 +3,14 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.6.0 — 2026-12-08
+
+- Ctrl/Cmd+S 빠른 저장 (panel.js quickSave). core.js 는 Ctrl·Cmd 조합키를 게임 입력으로 받지 않음
+- 모바일 tc-sys 줄에 "저장" 버튼(tc-save → quickSave), PC #hint 에 "Ctrl+S 빠른 저장" 안내
+- 모바일 컨트롤러 크기 설정 (touch.js size/applySize, localStorage astera_touchsize, 0.6~1.6배)
+- tilemap.js: 세로 2칸 이하 큰 나무(가운데 조각 없이 잘려 보임)는 짝 칸까지 좁은 나무('n')로 그림
+- battle.js doTurn: 상대가 이 턴에 기절해 교체돼 나왔으면 상대를 노린 기술은 "그러나 기술을 받을 상대가 없었다!"로 실패
+
 ## 1.5.0 — 2026-12-08
 
 - 전설 전투(o.legend) 포획률 최소 30 (원래 3)

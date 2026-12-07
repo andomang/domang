@@ -1057,7 +1057,7 @@ async function titleFlow() {
     const r = await Game.open(new ChoiceBox(opts, { x: 176, y: 200, w: 160 }));
     const k = opts[r];
     if (k === '조작 방법') {
-      await say(['방향키: 이동 / Shift 누른 채 이동: 달리기', 'Z·Space·Enter: 결정, 말 걸기\nX·Esc: 취소, 메뉴 열기', 'Q/E: PC 박스 넘기기\n메뉴의 "저장"으로 언제든 기록할 수 있습니다.']);
+      await say(['방향키: 이동 / Shift 누른 채 이동: 달리기', 'Z·Space·Enter: 결정, 말 걸기\nX·Esc: 취소, 메뉴 열기', 'Q/E: PC 박스 넘기기\n메뉴의 "저장" 또는 Ctrl+S로 언제든 기록할 수 있습니다.']);
       continue;
     }
     if (k === '이어서 하기') {

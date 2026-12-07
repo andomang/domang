@@ -215,6 +215,20 @@ function buildOutdoorMap(def) {
       x = e + 1;
     }
   }
+  // 세로로 2칸 이하인 큰 나무(2칸 폭)는 꼭대기·밑동 조각만 붙어 가운데가 빠진 채 잘려 보였음 (테스터 제보 "나무가 깨져요")
+  //   → 그런 칸과 짝 칸은 좁은 나무('n')로 그림: 2칸이면 작은 나무 한 그루, 1칸이면 덤불 (맵 끝에 닿은 숲은 이어지므로 제외)
+  {
+    const short = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const col = treeCol[y][x];
+      if (col !== 0 && col !== 1) continue;
+      let t = y, b = y;
+      while (t > 0 && isC(ch(x, t - 1), 'T')) t--;
+      while (b < h - 1 && isC(ch(x, b + 1), 'T')) b++;
+      if (b - t + 1 <= 2 && t > 0 && b < h - 1) short.push([x, y], [x + (col === 0 ? 1 : -1), y]);
+    }
+    for (const [x, y] of short) if (treeCol[y][x] === 0 || treeCol[y][x] === 1) treeCol[y][x] = 'n';
+  }
   // 세로로 이어진 T 칸 수 (좁은 나무 높이 고르기용)
   // 좁은 나무('n') 칸끼리만 세로로 이어 셈 (옆 큰 나무 칸까지 세면 높이가 틀어져 나무가 잘려 보임)
   const treeHeightAt = (x, y) => {

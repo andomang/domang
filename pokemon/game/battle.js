@@ -421,6 +421,13 @@ class Battle {
         continue;
       }
       if (a.type === 'recharge') { me.v.recharge = false; await this.say(J.eunneun(me.name) + ' 공격의 반동으로 움직일 수 없다!'); continue; }
+      // 상대가 이 턴에 (혼란 자해·반동 등으로) 쓰러져 다음 포켓몬으로 바뀌었으면, 상대를 노린 기술은 실패
+      //   예전엔 새로 나온 포켓몬이 그대로 맞았음 (테스터 제보). 직접 교체한 경우엔 원작처럼 새 포켓몬이 맞음
+      const os = side === 'p' ? 'f' : 'p';
+      if (other !== chooser[os] && acts[os].type !== 'switch' && !['User', 'UserSide', 'BothSides', 'UserAndAllies'].includes((MOVES[a.move] || {}).tg)) {
+        await this.say('그러나 기술을 받을 상대가 없었다!');
+        continue;
+      }
       await this.useMove(me, other, a.move, a.slot);
       if (await this.checkFaints()) return;
     }

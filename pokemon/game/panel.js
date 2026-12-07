@@ -111,13 +111,15 @@ const Panel = {
       '<label class="chk"><input type="checkbox" id="p-auto"' + (o.autoBattleText ? ' checked' : '') + '> 전투 메시지 자동 넘김</label>' +
       '<label class="chk"><input type="checkbox" id="p-follow"' + (o.follower !== false ? ' checked' : '') + '> 동료 포켓몬 함께 걷기</label>' +
       '<label class="chk"><input type="checkbox" id="p-dn"' + (o.dayNight !== false ? ' checked' : '') + '> 낮/밤 연출</label>' +
-      '<label class="chk"><input type="checkbox" id="p-vib"' + (o.vibrate !== false ? ' checked' : '') + '> 버튼 진동 (모바일)</label></section>');
+      '<label class="chk"><input type="checkbox" id="p-vib"' + (o.vibrate !== false ? ' checked' : '') + '> 버튼 진동 (모바일)</label>' +
+      // 모바일 가상 컨트롤러 크기 (테스터 건의). PC에선 컨트롤러가 없으니 숨김
+      (typeof Touch !== 'undefined' && Touch.isMobile ? '<label>컨트롤러 크기 <input type="range" id="p-tcsize" min="6" max="16" value="' + Math.round(Touch.size() * 10) + '"></label>' : '') + '</section>');
     // 키 설정
     h.push('<section><h3>키 설정 <button id="p-keyreset" class="sm">초기화</button></h3><table class="keys">' + ACTIONS.map(([a, n]) => {
       const codes = Object.keys(Input.map).filter(c => Input.map[c] === a).map(keyLabel).join(', ') || '-';
       return '<tr><td>' + n + '</td><td>' + (this.capturing === a ? '<i>키를 누르세요… (Esc 취소)</i>' : esc(codes)) + '</td><td><button class="sm" data-key="' + a + '">변경</button></td></tr>';
     }).join('') + '</table></section>');
-    h.push('<section><h3>바로가기</h3><div class="row"><button id="p-save">지금 저장</button><button id="p-full">전체화면</button></div></section>');
+    h.push('<section><h3>바로가기</h3><div class="row"><button id="p-save" title="단축키 Ctrl+S">지금 저장 (Ctrl+S)</button><button id="p-full">전체화면</button></div></section>');
     this.el.innerHTML = h.join('');
     this.bind();
     if (typeof Game !== 'undefined' && Game.canvas) dispatchEvent(new Event('resize'));
@@ -148,13 +150,23 @@ const Panel = {
     on('p-auto', 'change', e => { Player.options.autoBattleText = e.target.checked; SaveSys.saveOptions(); });
     on('p-follow', 'change', e => { Player.options.follower = e.target.checked; SaveSys.saveOptions(); if (Game.world) Game.world.setupFollower(true); });
     on('p-dn', 'change', e => { Player.options.dayNight = e.target.checked; SaveSys.saveOptions(); });
+    on('p-tcsize', 'input', e => Touch.setSize(e.target.value / 10));
     on('p-vib', 'change', e => { Player.options.vibrate = e.target.checked; SaveSys.saveOptions(); });   // 터치 버튼 햅틱 진동 끄기
-    on('p-save', 'click', () => { if (!Game.world || Game.scene !== Game.world) { toast('필드에서만 저장할 수 있습니다'); return; } SaveSys.save(); toast('저장했습니다 (' + (Account.user || '게스트') + ')'); });
+    on('p-save', 'click', quickSave);
     on('p-full', 'click', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); });
     // 패널 클릭 후 게임으로 포커스 돌려주기
     this.el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTimeout(() => b.blur(), 0)));
   },
 };
+// 빠른 저장 (패널 "지금 저장" 버튼 · Ctrl+S 단축키 공용). 메뉴·전투 중엔 저장하지 않음
+function quickSave() {
+  if (!Game.world || Game.scene !== Game.world) { toast('필드에서만 저장할 수 있습니다'); return; }
+  SaveSys.save(); toast('저장했습니다 (' + (Account.user || '게스트') + ')');
+}
+// Ctrl+S(맥은 Cmd+S): 브라우저의 "페이지 저장" 대신 게임을 저장 (테스터 건의: 빠른 저장 단축키)
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS' && !e.repeat) { e.preventDefault(); quickSave(); }
+});
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // ---------------- 버그 건의 (모달) ----------------
