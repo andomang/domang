@@ -867,8 +867,10 @@ class ShopScreen extends Win {
       wrapText(ctx, ITEMS[sel].d || '', 410, 20).slice(0, 3).forEach((l, i) => text(ctx, l, 84, 290 + i * 28, { size: 20, ...WHITE_TEXT }));
       text(ctx, '가방에 ' + Bag.count(sel) + '개', 16, 250, { size: 18, ...WHITE_TEXT });
     }
-    drawWindow(ctx, 4, 204, 300, 44, CHOICE_SKIN);
-    text(ctx, this.msg, 18, 214, { size: 18 });
+    // 안내 문구: 돈 창 아래 왼쪽 빈 칸에 줄바꿈해서 (예전엔 폭 300 한 줄이라 "…원입니다. 괜찮으세요?" 가 오른쪽 물건 목록 위로 넘쳐 겹쳐 보였음)
+    const ml = wrapText(ctx, this.msg, 160, 18).slice(0, 5);
+    drawWindow(ctx, 4, 66, 186, 20 + ml.length * 24, CHOICE_SKIN);
+    ml.forEach((l, i) => text(ctx, l, 16, 76 + i * 24, { size: 18 }));
   }
 }
 

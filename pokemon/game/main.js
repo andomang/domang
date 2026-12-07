@@ -282,10 +282,15 @@ class World {
     if (wasMoving && !p.moving) this.onStepEnd();
     this.updateCamera();
     if (this.nameShow > 0) this.nameShow--;
+    // B 누름은 걷는 중(한 칸 이동 중)에도 기록: 예전엔 아래 return 에 막혀서 걷다가 누른 B 를 놓쳐
+    //   달리기가 안 되고, 멈춘 뒤 뗄 때 메뉴가 열렸음 (테스터 제보)
+    if (inputOK && !this.busy) {
+      if (Input.trig('B')) { this.bDown = true; this.bMoved = p.moving; }   // 필드에서 새로 누른 B 만 (대화를 B 로 닫은 뒤 손을 떼도 메뉴가 열리지 않게)
+      if (this.bDown && p.moving) this.bMoved = true;
+    }
     if (!inputOK || this.busy || p.moving) return;
     // 메뉴: X(메뉴)는 바로, B 는 '눌렀다 뗐는데 그사이 걷지 않았을 때'만 (닌텐도 포켓몬처럼 B 누른 채 걸으면 달리기)
     if (Input.trig('menu')) { this.bDown = false; SE.menu(); Game.open(new StartMenu()); return; }
-    if (Input.trig('B')) { this.bDown = true; this.bMoved = false; }   // 필드에서 새로 누른 B 만 (대화를 B 로 닫은 뒤 손을 떼도 메뉴가 열리지 않게)
     if (this.bDown && !Input.held.B) { this.bDown = false; if (!this.bMoved) { SE.menu(); Game.open(new StartMenu()); return; } }
     if (Input.trig('A')) { this.interact(); return; }
     const d = Input.dir();
