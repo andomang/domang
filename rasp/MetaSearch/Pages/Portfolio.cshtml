@@ -123,7 +123,9 @@
         .wordmark svg { width: 22px; height: 22px; flex: none; }
         .top-actions { display: flex; align-items: center; gap: 10px; }
         .auth-bar { display: flex; align-items: center; gap: 10px; }
+        /* '닉네임 님' = 계정 설정(/account) 링크 */
         .auth-name { color: var(--ink-2); }
+        .auth-name:hover, .auth-name:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
         .auth-link { color: var(--accent); }
         .auth-link:hover { text-decoration: underline; text-underline-offset: 3px; }
         .auth-btn, .theme-btn {
@@ -305,7 +307,8 @@
             .thumb { display: block; grid-column: 2 / 4; margin-top: 8px; border-radius: 8px; overflow: hidden; border: 1px solid var(--rule); aspect-ratio: 16 / 9; }
             .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
             .thumb img.pixel { image-rendering: pixelated; object-position: center; }
-            .auth-name { display: none; }
+            .auth-name .nm { display: none; }
+            .auth-name::before { content: '계정'; }
             /* 구조도: 세로로 쌓고 연결선도 세로 */
             .ops { padding-block: 56px 8px; }
             .notes { padding-block: 56px 8px; }
@@ -543,8 +546,8 @@
             if (!me.loggedIn) return;
             var bar = document.getElementById('authBar'), name = me.nick || me.userId;
             bar.innerHTML = (me.isAdmin ? '<a href="/admin" class="auth-link">관리자</a>' : '') +
-                '<span class="auth-name"></span><button type="button" class="auth-btn" id="authOut">로그아웃</button>';
-            bar.querySelector('.auth-name').textContent = name + ' 님';
+                '<a class="auth-name" href="/account" title="계정 설정"><span class="nm"></span></a><button type="button" class="auth-btn" id="authOut">로그아웃</button>';
+            bar.querySelector('.auth-name .nm').textContent = name + ' 님';
             document.getElementById('authOut').addEventListener('click', function () {
                 fetch('/api/astera/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); });
             });

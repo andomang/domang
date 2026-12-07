@@ -2,7 +2,7 @@
 // SocialLogin.cs - 카카오·네이버 로그인 (OAuth 2.0 인가 코드 방식)
 //   /auth/{kakao|naver}            → 그 서비스 로그인 화면으로 보냄 (?returnUrl=/돌아올곳, ?link=1 이면 지금 계정에 연결)
 //   /auth/{kakao|naver}/callback   → 받은 코드로 회원 번호를 확인해 domang 회원으로 로그인
-//   /api/account/social/unlink     → 연결 해제 (설정 화면)
+//   /api/account/social/unlink     → 연결 해제 (계정 설정 /account)
 //   처음 오는 사람은 domang 계정을 바로 만들어 줌 (아이디 kakao_xxxxxxxx, 비밀번호는 아무도 모르는 난수)
 //   로그인 결과는 아이디·비밀번호 로그인과 똑같이 세션의 UserID·UserName 에 넣음 → 드라이브·게임·SiteXray 그대로 동작
 //   키: appsettings.json 의 Social:Kakao:ClientId/ClientSecret, Social:Naver:ClientId/ClientSecret (없으면 그 버튼은 "준비 중")
@@ -39,13 +39,33 @@ public static class SocialLogin
         _ready = true;
     }
 
-    /// <summary>설정 화면용: 이 회원에게 연결된 서비스 목록 (kakao, naver)</summary>
-    public static List<string> Linked(DbService db, string uid)
+    /// <summary>계정 설정 화면용: 연결된 서비스 목록(kakao, naver)과, 소셜 로그인으로 만들어 아직 비밀번호가 없는 계정인지</summary>
+    public static (List<string> Linked, bool SocialOnly) State(DbService db, string uid)
     {
         using var c = db.OpenConnection();
         Ensure(c);
-        return c.Query<string>("SELECT provider FROM member_social WHERE userid = @uid", new { uid }).ToList();
+        var rows = c.Query("SELECT provider, origin FROM member_social WHERE userid = @uid", new { uid }).ToList();
+        return (rows.Select(r => (string)r.provider).ToList(), rows.Any(r => (bool)r.origin));
     }
+
+    /// <summary>소셜로 만든 계정이 비밀번호를 정함 → 이제 아이디·비밀번호로도 들어올 수 있으니 연결을 모두 해제해도 됨</summary>
+    public static void PasswordSet(DbService db, string uid)
+    {
+        using var c = db.OpenConnection();
+        Ensure(c);
+        c.Execute("UPDATE member_social SET origin = false WHERE userid = @uid", new { uid });
+    }
+
+    /// <summary>탈퇴: 연결도 모두 지움 (같은 카카오·네이버로 다시 오면 새 계정)</summary>
+    public static void RemoveAll(DbService db, string uid)
+    {
+        using var c = db.OpenConnection();
+        Ensure(c);
+        c.Execute("DELETE FROM member_social WHERE userid = @uid", new { uid });
+    }
+
+    /// <summary>화면 표시용 서비스 이름 (kakao → 카카오)</summary>
+    public static string Label(string provider) => Providers.TryGetValue(provider, out var p) ? p.Label : provider;
 
     // 같은 사이트 경로만 돌아갈 곳으로 허용 (열린 리디렉션 방지, SignIn 페이지와 같은 규칙)
     static string SafeReturn(string r) =>
@@ -65,9 +85,9 @@ public static class SocialLogin
         {
             if (!Providers.TryGetValue(provider, out var pv)) return Results.NotFound();
             bool linking = link == "1";
-            string back = linking ? "/Settings" : SafeReturn(returnUrl);
+            string back = linking ? "/account" : SafeReturn(returnUrl);
             if (Id(provider) == "") return Results.Redirect(Fail(back, "social_off"));
-            if (linking && ctx.Session.GetString("UserID") == null) return Results.Redirect("/signin?returnUrl=/Settings");
+            if (linking && ctx.Session.GetString("UserID") == null) return Results.Redirect("/signin?returnUrl=/account");
 
             // state: 다른 사이트가 남의 코드를 우리 콜백에 밀어 넣는 것(CSRF) 방지용 1회용 값
             string state = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
@@ -92,14 +112,14 @@ public static class SocialLogin
                     System.Text.Encoding.UTF8.GetBytes(saved), System.Text.Encoding.UTF8.GetBytes(provider + ":" + state)))
                 return Results.Redirect(Fail(back, "social_expired"));
             if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code))
-                return Results.Redirect(linking ? "/Settings?social=cancel" : Fail(back, "social_cancel"));
+                return Results.Redirect(linking ? "/account?social=cancel" : Fail(back, "social_cancel"));
 
             // 코드 → 토큰 → 회원 번호·닉네임
             (string pid, string nick) me;
             try { me = await FetchProfile(http, pv, provider, Id(provider), Secret(provider), Callback(provider), code, state); }
             catch (Exception e) { log.LogWarning("{p} 로그인 실패: {m}", provider, e.Message); me = (null, null); }
             if (string.IsNullOrEmpty(me.pid))
-                return Results.Redirect(linking ? "/Settings?social=fail" : Fail(back, "social_fail"));
+                return Results.Redirect(linking ? "/account?social=fail" : Fail(back, "social_fail"));
 
             using var c = db.OpenConnection();
             Ensure(c);
@@ -118,11 +138,11 @@ public static class SocialLogin
             if (linking)
             {
                 string uid = ctx.Session.GetString("UserID");
-                if (uid == null) return Results.Redirect("/signin?returnUrl=/Settings");
-                if (row != null) return Results.Redirect(row.userid == uid ? "/Settings?social=linked" : "/Settings?social=taken");
+                if (uid == null) return Results.Redirect("/signin?returnUrl=/account");
+                if (row != null) return Results.Redirect(row.userid == uid ? "/account?social=linked" : "/account?social=taken");
                 int n = c.Execute(@"INSERT INTO member_social (provider, provider_id, userid) VALUES (@provider, @pid, @uid)
                                     ON CONFLICT DO NOTHING", new { provider, pid = me.pid, uid });
-                return Results.Redirect(n == 1 ? "/Settings?social=linked" : "/Settings?social=already");
+                return Results.Redirect(n == 1 ? "/account?social=linked" : "/account?social=already");
             }
 
             string userId, nickname;

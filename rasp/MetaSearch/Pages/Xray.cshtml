@@ -30,7 +30,8 @@
     string[] areas = { "보안", "검색 노출", "속도", "접근성" };
 
     string level(string l) => l switch { "high" => "중요", "mid" => "보통", _ => "가벼움" };
-    string Size(int b) => b >= 1024 * 1024 ? (b / 1048576.0).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB";
+    // 1KB 미만은 바이트로 (예전엔 "0 KB" 로 보였음)
+    string Size(int b) => b >= 1024 * 1024 ? (b / 1048576.0).ToString("0.0") + " MB" : b >= 1024 ? (b / 1024.0).ToString("0") + " KB" : b + " B";
     string host = rep == null ? "" : (Uri.TryCreate(rep.FinalUrl, UriKind.Absolute, out var fu) ? fu.Host : rep.Url);
     string shareUrl = res == null ? "" : "https://domang.org/xray/" + res.Id;
 }
@@ -470,7 +471,8 @@
                     <h3>고친 뒤에는</h3>
                     @if (string.IsNullOrEmpty(Model.Member))
                     {
-                        <a class="btn small" href="/signin?returnUrl=/xray">로그인하고 다시 점검</a>
+                        @* 로그인 뒤 보던 결과로 돌아옴 (예전엔 빈 /xray 로 감) *@
+                        <a class="btn small" href="/signin?returnUrl=/xray/@res.Id">로그인하고 다시 점검</a>
                     }
                     else
                     {
