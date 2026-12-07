@@ -668,6 +668,15 @@ class BagScreen extends Win {
     drawImg(ctx, 'Graphics/UI/Bag/bg_' + pk + '.png', 0, 0) || (ctx.fillStyle = '#e88', ctx.fillRect(0, 0, 512, 384));
     drawImg(ctx, 'Graphics/UI/Bag/bag_' + pk + (Player.gender === 'F' ? '_f' : '') + '.png', 30, 20);
     text(ctx, this.pockets[this.pi][1], 94, 182, { size: 22, align: 'center', color: '#404040', shadow: '#c0c0c0' });
+    // 주머니 아이콘: 배경 그림엔 원작 주머니 8칸이 그려져 있어서 덮고, 실제 쓰는 주머니(4개)만 다시 그림. 고른 주머니는 색 아이콘
+    //   icon_pocket.png: 위 줄 = 색 아이콘 28×28 (주머니 번호 순), 아래 줄(y 28) = 회색 아이콘 20×20
+    ctx.fillStyle = '#b8b8b8'; ctx.fillRect(5, 230, 178, 21);
+    const cw = 178 / this.pockets.length;
+    this.pockets.forEach(([p], k) => {
+      const cx = Math.round(5 + cw * k + cw / 2);
+      if (k === this.pi) drawImg(ctx, 'Graphics/UI/Bag/icon_pocket.png', (p - 1) * 28, 0, 28, 28, cx - 14, 226, 28, 28);
+      else drawImg(ctx, 'Graphics/UI/Bag/icon_pocket.png', (p - 1) * 20, 28, 20, 20, cx - 10, 230, 20, 20);
+    });
     text(ctx, '◀', 6, 182, { size: 18, ...WHITE_TEXT }); text(ctx, '▶', 166, 182, { size: 18, ...WHITE_TEXT });
     const L = this.list;
     for (let k = 0; k < 6; k++) {

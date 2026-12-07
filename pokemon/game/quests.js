@@ -48,70 +48,70 @@ function sideQuests() {
   const legends = mainLegends();
   return [
     {
-      id: 'megaring', title: '메가링 받기', where: 'EMBER', reward: '메가링, 메가스톤',
+      id: 'megaring', giver: ['megaAide'], title: '메가링 받기', where: 'EMBER', reward: '메가링, 메가스톤',
       desc: '불씨마을 포켓몬센터에서 기다리는 한별 박사의 조수를 찾아가자. 배지 2개가 있으면 메가링을 준다.',
       avail: () => badgeN() >= 1 || visited('EMBER'), lock: '물보라 체육관 배지를 받으면 열림',
       done: () => Flags.has('megaring')
     },
     {
-      id: 'zring', title: 'Z링 받기', where: 'STAR', reward: 'Z링, Z크리스탈',
+      id: 'zring', giver: [['gymLeader', 2]], title: 'Z링 받기', where: 'STAR', reward: 'Z링, Z크리스탈',
       desc: '별빛 체육관(3번째 배지)에서 이기면 관장 루나가 Z링과 Z크리스탈을 준다.',
       avail: () => badgeN() >= 2, lock: '배지 2개를 모으면 열림',
       done: () => hasItem('ZRING')
     },
     {
-      id: 'dynamax', title: '다이맥스 밴드 받기', where: 'FROST', reward: '다이맥스 밴드',
+      id: 'dynamax', giver: ['dynaLab'], title: '다이맥스 밴드 받기', where: 'FROST', reward: '다이맥스 밴드',
       desc: '설원마을의 다이맥스 연구소에서 박사를 만나 다이맥스 밴드를 받자. 이후 맥스 레이드에서 다이맥스로 맞설 수 있다.',
       avail: () => badgeN() >= 4 || visited('FROST'), lock: '배지 4개를 모으면 열림',
       done: () => hasItem('DYNAMAXBAND')
     },
     {
-      id: 'tera', title: '테라스탈 오브 받기', where: 'DUNE', reward: '테라스탈 오브',
+      id: 'tera', giver: ['teraLab'], title: '테라스탈 오브 받기', where: 'DUNE', reward: '테라스탈 오브',
       desc: '사막도시의 테라스탈 연구소에서 테라 박사를 만나 테라스탈 오브를 받자.',
       avail: () => badgeN() >= 5 || visited('DUNE'), lock: '배지 5개를 모으면 열림',
       done: () => hasItem('TERAORB')
     },
     // 랜드마크 선물 (landmarks.js)
     {
-      id: 'cleffa', title: '별에서 온 선물', where: 'STAR', reward: '삐, 달의돌',
+      id: 'cleffa', giver: ['obsAstronomer'], title: '별에서 온 선물', where: 'STAR', reward: '삐, 달의돌',
       desc: '별빛시티 동쪽 끝의 별빛 천문대에 들어가 천문학자와 이야기해 보자. 별똥별과 함께 떨어진 포켓몬을 맡기고 싶어 한다.',
       avail: () => badgeN() >= 2 || visited('STAR'), lock: '배지 2개를 모으면 열림',
       done: () => Flags.has('gift_cleffa')
     },
     {
-      id: 'lapras', title: '등대의 라프라스', where: 'CORAL', reward: '라프라스',
+      id: 'lapras', giver: ['lightKeeper'], title: '등대의 라프라스', where: 'CORAL', reward: '라프라스',
       desc: '산호항구 남쪽 바닷가 등대의 등대지기를 만나 보자. 매일 밤 등대 불빛을 보러 오던 라프라스가 친구를 기다리고 있다.',
       avail: () => badgeN() >= 6 || visited('CORAL'), lock: '배지 6개를 모으면 열림',
       done: () => Flags.has('gift_lapras')
     },
     {
-      id: 'zygarde', title: '지가르데 셀 모으기', where: 'MAGMA', reward: '지가르데',
+      id: 'zygarde', giver: ['zygardeLab', 'cell'], title: '지가르데 셀 모으기', where: 'MAGMA', reward: '지가르데',
       desc: '5~9번도로와 시원의 길에 흩어진 초록빛 셀을 10개 모아 화산마을 셀 연구소에 가져가자.',
       avail: () => badgeN() >= 3, lock: '배지 3개를 모으면 열림',
       progress: () => Math.min(cells(), 10) + ' / 10',
       done: () => Flags.has('zyg_gift')
     },
     {
-      id: 'celebi', title: '시간을 넘는 방울', where: 'FOREST', reward: '셀레비와 만남',
+      id: 'celebi', giver: ['gsball'], title: '시간을 넘는 방울', where: 'FOREST', reward: '셀레비와 만남',
       desc: Flags.has('gsball') ? 'GS볼을 손에 넣었다. 초록숲의 오래된 사당에 가 보자.' : '5번도로 어딘가에 금빛과 은빛으로 빛나는 볼이 떨어져 있다고 한다.',
       avail: () => badgeN() >= 3, lock: '배지 3개를 모으면 열림',
       progress: () => (Flags.has('gsball') ? 'GS볼 ✓' : 'GS볼 찾는 중'),
       done: () => !!Player.caught.CELEBI
     },
     {
-      id: 'trade0', title: '교환: 스라크', where: 'PEAK', reward: '스라크 (Lv.' + TRADES[0].lv + ')',
+      id: 'trade0', giver: [['trader', 0]], title: '교환: 스라크', where: 'PEAK', reward: '스라크 (Lv.' + TRADES[0].lv + ')',
       desc: '바위산마을 민가의 교환 상대가 격투 타입 포켓몬과 스라크를 바꾸고 싶어 한다.',
       avail: () => badgeN() >= 3 || visited('PEAK'), lock: '배지 3개를 모으면 열림',
       done: () => Flags.has('trade_0')
     },
     {
-      id: 'trade1', title: '교환: 라프라스', where: 'FROST', reward: '거다이맥스 라프라스',
+      id: 'trade1', giver: [['trader', 1]], title: '교환: 라프라스', where: 'FROST', reward: '거다이맥스 라프라스',
       desc: '설원마을 민가의 교환 상대가 얼음 타입 포켓몬과 라프라스(거다이맥스 인자)를 바꾸고 싶어 한다.',
       avail: () => badgeN() >= 4 || visited('FROST'), lock: '배지 4개를 모으면 열림',
       done: () => Flags.has('trade_1')
     },
     {
-      id: 'legends', title: '대륙의 전설 포켓몬', where: null, reward: '전설의 포켓몬',
+      id: 'legends', giver: ['legend'], title: '대륙의 전설 포켓몬', where: null, reward: '전설의 포켓몬',
       desc: '6~9번도로, 초록숲, 화산마을에 전설과 환상의 포켓몬이 잠들어 있다. 각자 깨어나는 조건이 있다: ' +
         legends.map(l => SPECIES[l.sp].name + (Player.caught[l.sp] ? '✓' : '') + '(' + mapName(l.map) + ')').join(', '),
       avail: () => badgeN() >= 4, lock: '배지 4개를 모으면 열림',
@@ -125,10 +125,20 @@ function sideQuests() {
 function activities() {
   const fossils = typeof FOSSILS !== 'undefined' ? Object.keys(FOSSILS).filter(f => hasItem(f)).length : 0;
   return [
-    { id: 'raid', title: '레이드 둥지', where: null, desc: '각 도로의 붉게 빛나는 둥지(맥스 레이드)와 빛나는 결정(테라 레이드). 매일 다른 포켓몬이 나타나고, 이기면 잡을 기회와 보상을 준다.', avail: () => Flags.has('pokedex') },
-    { id: 'fossil', title: '화석 복원', where: 'DUNE', desc: '도로에서 찾은 화석을 사막도시 화석 복원소에서 고대 포켓몬으로 되살릴 수 있다.' + (fossils ? ' (가방에 화석 ' + fossils + '개)' : ''), avail: () => badgeN() >= 5 || visited('DUNE') || fossils > 0, lock: '배지 5개를 모으면 열림' },
-    { id: 'tower', title: '배틀 타워', where: 'LEAGUE', desc: '레벨 50 이상 강자들과 3대3 연승 도전. 최고 기록: ' + ((Player.flags && Player.flags.towerBest) || 0) + '연승', avail: () => Flags.has('champion'), lock: '챔피언이 되면 열림' }
+    { id: 'raid', giver: ['den'], title: '레이드 둥지', where: null, desc: '각 도로의 붉게 빛나는 둥지(맥스 레이드)와 빛나는 결정(테라 레이드). 매일 다른 포켓몬이 나타나고, 이기면 잡을 기회와 보상을 준다.', avail: () => Flags.has('pokedex') },
+    { id: 'fossil', giver: ['fossil', 'fossilGift'], title: '화석 복원', where: 'DUNE', desc: '도로에서 찾은 화석을 사막도시 화석 복원소에서 고대 포켓몬으로 되살릴 수 있다.' + (fossils ? ' (가방에 화석 ' + fossils + '개)' : ''), avail: () => badgeN() >= 5 || visited('DUNE') || fossils > 0, lock: '배지 5개를 모으면 열림' },
+    { id: 'tower', giver: ['tower'], title: '배틀 타워', where: 'LEAGUE', desc: '레벨 50 이상 강자들과 3대3 연승 도전. 최고 기록: ' + ((Player.flags && Player.flags.towerBest) || 0) + '연승', avail: () => Flags.has('champion'), lock: '챔피언이 되면 열림' }
   ];
+}
+
+// NPC에게 말을 걸면 그 NPC가 주는 서브 퀘스트·활동을 받음 (main.js 대화 처리에서 부름)
+//   giver: ['스크립트 이름'] 또는 [['스크립트 이름', arg]] (같은 스크립트를 여러 NPC가 쓰면 arg로 구분)
+function questTalk(script, arg) {
+  for (const q of [...sideQuests(), ...activities()]) {
+    if (Flags.has('qs_' + q.id) || !(q.giver || []).some(g => Array.isArray(g) ? g[0] === script && g[1] === arg : g === script)) continue;
+    Flags.set('qs_' + q.id);
+    if (!(q.done && q.done()) && typeof toast === 'function') toast('퀘스트를 받았다: ' + q.title);   // 이미 끝낸 건 조용히 기록만
+  }
 }
 
 // 지금 진행 중인 메인 퀘스트
@@ -155,11 +165,13 @@ class QuestScreen extends Win {
       const cur = currentMainQuest();
       // 지금 할 일 → 앞으로 할 일 → 끝낸 일 순서
       const curIdx = all.indexOf(cur);
-      this.rows = [cur, ...all.slice(curIdx + 1).filter(q => !q.post || Flags.has('champion')), ...all.slice(0, curIdx).reverse()]
+      // 앞으로 할 일은 숨김 (테스터 건의: 하나 끝내면 다음 하나가 보이게)
+      this.rows = [cur, ...all.slice(0, curIdx).reverse()]
         .filter((q, i, a) => a.indexOf(q) === i)
         .map(q => ({ q, state: q.done() ? 'done' : (q === cur ? 'now' : 'next') }));
     } else if (k === 'side' || k === 'act') {
-      const list = k === 'side' ? sideQuests() : activities();
+      // 서브·활동은 퀘스트를 주는 NPC에게 말을 건 뒤(또는 이미 끝낸 것)만 보임
+      const list = (k === 'side' ? sideQuests() : activities()).filter(q => Flags.has('qs_' + q.id) || (q.done && q.done()));
       const st = q => (q.done && q.done()) ? 'done' : (q.avail && !q.avail() ? 'lock' : 'open');
       const order = { open: 0, lock: 1, done: 2 };
       this.rows = list.map(q => ({ q, state: st(q) })).sort((a, b) => order[a.state] - order[b.state]);
@@ -196,7 +208,11 @@ class QuestScreen extends Win {
 
     const k = this.tabs[this.tab][0];
     if (k === 'stat') return this.drawStats(ctx);
-    if (!this.rows.length) { text(ctx, '표시할 항목이 없습니다.', 40, 80, { size: 20 }); return; }
+    if (!this.rows.length) {
+      text(ctx, '아직 받은 퀘스트가 없습니다.', 40, 80, { size: 20 });
+      text(ctx, '마을 사람들에게 말을 걸어 보세요.', 40, 112, { size: 18, color: '#606068', shadow: null });
+      return;
+    }
 
     // 목록 (왼쪽)
     const vis = 6, rowH = 42, x0 = 24, y0 = 60, listW = 220;

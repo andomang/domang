@@ -16,6 +16,7 @@ https://domang.org/notes/astera-first-reports
 https://domang.org/notes/astera-form-items
 https://domang.org/notes/astera-guest-parcels
 https://domang.org/notes/astera-pc-anywhere
+https://domang.org/notes/astera-quest-givers
 https://domang.org/notes/astera-tester-fixes
 https://domang.org/notes/cloudflare-tunnel-no-port-forwarding
 https://domang.org/notes/drive-mobile-hidden-panel

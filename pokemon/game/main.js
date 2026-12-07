@@ -391,7 +391,6 @@ class World {
         const lv = e.min + rand(e.max - e.min + 1);
         const lead = Player.party.find(m => !m.fainted);
         if (Player.repel > 0 && lead && lv < lead.level) return;
-        if (Player.repel > 0 && lead && lv < lead.level) return;
         const fsp = typeof regionalForm === 'function' ? regionalForm(sp) : sp;
         if (special) {
           // 관리자 치트 "야생 포켓몬 안 나옴"이면 전설도 안 나옴
@@ -464,7 +463,7 @@ class World {
       if (Player.defeated[c.id] || this.gymCleared()) { await say(c.data.after); return; }
       await trainerEncounter(this, c, 0); return;
     }
-    if (c.script) { await SCRIPTS[c.script](this, c, c.arg); return; }
+    if (c.script) { if (typeof questTalk === 'function') questTalk(c.script, c.arg); await SCRIPTS[c.script](this, c, c.arg); return; }
     if (c.text) await say(c.text);
   }
   runScript(fn) {
@@ -610,6 +609,8 @@ async function battleTransition() {
   for (let i = 0; i <= 16; i++) { Game.fadeA = i / 16; await frames(1); }
 }
 async function startBattle(o) {
+  // 싸울 수 있는 포켓몬이 없으면 전투를 시작하지 않음 (예: 박사에게 포켓몬을 받기 전에 풀숲에 들어감 → 내보낼 포켓몬이 없어 게임 오류)
+  if (!Player.party.some(m => !m.fainted)) return null;
   const w = Game.world;
   const mapBGM = w && w.def.bgm;
   Audio2.playBGM(o.bgm || (o.type === 'wild' ? 'HGSS Battle' : 'Battle trainer'));

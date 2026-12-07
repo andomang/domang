@@ -3,6 +3,12 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.4.0 — 2026-12-08
+
+- 퀘스트: 메인은 진행 중 + 완료만 표시. 서브·활동은 giver NPC 대화 시 Flags `qs_<id>` 기록 후 표시 (questTalk, main.js talkTo 에서 호출)
+- 가방: 배경의 원작 8칸 주머니 아이콘을 덮고 실제 주머니 4개 아이콘(icon_pocket.png)으로 다시 그림
+- startBattle: 싸울 수 있는 포켓몬이 없으면 전투를 시작하지 않음 (포켓몬 없이 풀숲 조우 시 lead undefined 오류)
+
 ## 1.3.4 — 2026-12-08
 
 - 지도(TownMapScreen) 커서를 방향 기준 가장 가까운 장소로 이동 (22곳 모두 방향키로 도달 확인), 파티 화면 위아래를 2열 배치에 맞게 한 줄씩 이동
