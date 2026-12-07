@@ -323,8 +323,22 @@ class PartyScreen extends Win {
     const n = this.party.length;
     const cancelIdx = n; // 취소 버튼
     const max = this.opt.forced ? n - 1 : cancelIdx;
-    if (Input.rep('down') || Input.rep('right')) { this.i = this.i >= max ? 0 : this.i + 1; SE.cursor(); }
-    if (Input.rep('up') || Input.rep('left')) { this.i = this.i <= 0 ? max : this.i - 1; SE.cursor(); }
+    // 좌우: 한 칸씩. 위아래: 2열 배치라 한 줄(2칸)씩, 끝에서는 닫기 버튼으로 (예전엔 위아래도 한 칸씩이라 옆으로 갔음)
+    if (Input.rep('right')) { this.i = this.i >= max ? 0 : this.i + 1; SE.cursor(); }
+    if (Input.rep('left')) { this.i = this.i <= 0 ? max : this.i - 1; SE.cursor(); }
+    const lastInCol = c => (n - 1) - ((n - 1 - c) % 2 + 2) % 2;   // c 열(0·1)의 맨 아래 포켓몬 번호
+    if (Input.rep('down')) {
+      if (this.i === cancelIdx) this.i = 0;
+      else if (this.i + 2 < n) this.i += 2;
+      else this.i = this.opt.forced ? this.i % 2 : cancelIdx;
+      SE.cursor();
+    }
+    if (Input.rep('up')) {
+      if (this.i === cancelIdx) this.i = n - 1;
+      else if (this.i - 2 >= 0) this.i -= 2;
+      else this.i = this.opt.forced ? Math.max(0, Math.min(n - 1, lastInCol(this.i % 2))) : cancelIdx;
+      SE.cursor();
+    }
     if (Input.trig('B')) {
       if (this.swapFrom >= 0) { this.swapFrom = -1; SE.cancel(); return; }
       if (!this.opt.forced) { SE.cancel(); this.close(-1); }

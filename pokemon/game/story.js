@@ -784,15 +784,31 @@ class TownMapScreen extends Win {
     this.i = Math.max(0, this.keys.indexOf(cur)); this.cur = cur;
   }
   update() {
-    const n = this.keys.length;
-    if (Input.rep('right') || Input.rep('down')) { this.i = (this.i + 1) % n; SE.cursor(); }
-    if (Input.rep('left') || Input.rep('up')) { this.i = (this.i + n - 1) % n; SE.cursor(); }
+    // 방향키: 누른 방향 쪽에 있는 가장 가까운 장소로 (예전엔 목록 순서대로 돌아서 위를 누르면 아래로 가기도 했음)
+    for (const [d, dx, dy] of [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]]) {
+      if (!Input.rep(d)) continue;
+      const j = this.nearest(dx, dy);
+      if (j >= 0) { this.i = j; SE.cursor(); }
+    }
     if (Input.trig('B')) { SE.cancel(); this.close(null); }
     if (Input.trig('A')) {
       const k = this.keys[this.i];
       if (this.fly && TOWNS.includes(k) && Player.visited && Player.visited[k]) { SE.ok(); this.close(k); }
       else SE.buzz();
     }
+  }
+  // (dx,dy) 방향 앞쪽(±60도 안)에 있는 장소 중, 옆으로 벗어난 만큼 벌점을 더한 거리가 가장 짧은 곳. 없으면 -1
+  nearest(dx, dy) {
+    const [x0, y0] = MAP_NODES[this.keys[this.i]];
+    let best = -1, bestD = Infinity;
+    this.keys.forEach((k, j) => {
+      const [x, y] = MAP_NODES[k], vx = x - x0, vy = y - y0;
+      const along = vx * dx + vy * dy, side = Math.abs(vx * dy - vy * dx);
+      if (along <= 0 || side > along * 1.8) return;
+      const d = along + side * 2;
+      if (d < bestD) { bestD = d; best = j; }
+    });
+    return best;
   }
   draw(ctx) {
     drawImg(ctx, 'Graphics/UI/Town Map/bg.png', 0, 0) || (ctx.fillStyle = '#244', ctx.fillRect(0, 0, 512, 384));
