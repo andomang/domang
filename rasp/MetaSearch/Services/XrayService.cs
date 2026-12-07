@@ -2,7 +2,7 @@
 // XrayService.cs - SiteXray 점검 요청 처리
 //   주소 정리 → 같은 주소 10분 캐시 → 회수 제한 → 동시 점검 2개까지 → 점검(XrayScanner) → AI 판단 1번 → 저장(30일)
 //   결과는 /xray/{id} 공유 주소로 다시 볼 수 있음
-//   개인정보: 접속자 IP 는 그대로 두지 않고, 서버가 켜질 때마다 새로 만드는 비밀 키로 섞은 값만 저장 (회수 제한용, 하루 뒤 지움)
+//   개인정보: 회원 아이디는 그대로 두지 않고, 서버가 켜질 때마다 새로 만드는 비밀 키로 섞은 값만 저장 (회수 제한용, 하루 뒤 지움)
 // ============================================================
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -22,7 +22,7 @@ public record XrayStored(string Id, DateTime CreatedUtc, XrayReport Report, Xray
 
 public class XrayService
 {
-    public const int PerHour = 5;          // 한 사람이 한 시간에 새로 점검할 수 있는 횟수
+    public const int PerHour = 5;          // 한 회원이 한 시간에 새로 점검할 수 있는 횟수
     const int AttemptsPerHour = 15;        // 실패까지 포함한 시도 횟수 (막힌 주소를 계속 던지는 것 방지)
 
     private readonly DbService _db;
@@ -65,7 +65,7 @@ public class XrayService
         c.Execute("UPDATE xray_scans SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created < now() - interval '1 day'");
     }
 
-    static string Hash(string ip) => Convert.ToHexString(HMACSHA256.HashData(IpKey, Encoding.UTF8.GetBytes(ip ?? ""))).ToLowerInvariant()[..32];
+    static string Hash(string v) => Convert.ToHexString(HMACSHA256.HashData(IpKey, Encoding.UTF8.GetBytes(v ?? ""))).ToLowerInvariant()[..32];
 
     // 공유 주소용 번호: 헷갈리는 글자(0 o 1 l i)를 뺀 8자리
     static string NewId()
@@ -91,9 +91,9 @@ public class XrayService
     }
 
     /// <summary>점검하고 결과 번호를 돌려줌. 사용자에게 보일 실패는 XrayException</summary>
-    public async Task<string> ScanAsync(string input, string ip, CancellationToken ct)
+    public async Task<string> ScanAsync(string input, string who, CancellationToken ct)
     {
-        string ih = Hash(ip);
+        string ih = Hash(who);   // who = 회수 제한 기준 (회원 아이디)
         // 시도 횟수 (실패 포함) — 메모리에만, 한 시간 지난 기록은 버림
         var q = _attempts.GetOrAdd(ih, _ => new ConcurrentQueue<DateTime>());
         while (q.TryPeek(out var t) && DateTime.UtcNow - t > TimeSpan.FromHours(1)) q.TryDequeue(out _);

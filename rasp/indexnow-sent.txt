@@ -24,6 +24,7 @@ https://domang.org/notes/search-console-reports
 https://domang.org/notes/search-quality-evaluation
 https://domang.org/notes/search-snippet-load-failed
 https://domang.org/notes/server-status-monitoring
+https://domang.org/notes/sitexray-members-only
 https://domang.org/notes/sitexray-ssrf
 https://domang.org/notes/ssh-brute-force-defense
 https://domang.org/notes/upload-security-checklist
