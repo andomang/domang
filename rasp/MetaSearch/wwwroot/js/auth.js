@@ -30,7 +30,7 @@
 
     // 화면 틀 (글자는 모두 고정 문구라 innerHTML로 넣어도 안전. 사용자 입력은 textContent로만 표시)
     var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    var NOTE = '<p class="da-note"><strong>domang 통합 계정</strong> 하나로 Meta Search · Cloud Drive · 포켓몬스터 아스테라를 모두 이용합니다. 어느 서비스에서 가입해도 같은 아이디예요.</p>';
+    var NOTE = '<p class="da-note"><strong>domang 통합 계정</strong> 하나로 모든 서비스를 이용할 수 있습니다.</p>';
 
     var VIEWS = {
         login:
