@@ -49,7 +49,9 @@
     .err { color: #ff7070; font-size: 12px; min-height: 14px; }
     .seg { display: flex; gap: 4px; } .seg button { flex: 1; background: #2c3870; } .seg button.on, .tabs button.on { background: #e05030 !important; }
     table.keys { width: 100%; border-collapse: collapse; } table.keys td { padding: 3px 2px; border-bottom: 1px solid #2a3560; } table.keys td:nth-child(2) { color: #f8d030; }
-    #toast { position: fixed; top: 16px; left: calc(50% - 150px); transform: translateX(-50%); background: rgba(20,30,70,0.92); color: #fff; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; font-size: 14px; }
+    #toast { position: fixed; top: 16px; left: calc(50% - 150px); transform: translateX(-50%); background: rgba(20,30,70,0.92); color: #fff; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; font-size: 14px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; word-break: keep-all; }
+    /* 좁은 화면(모바일 세로)에서는 가운데에 놓고 줄바꿈 — 예전엔 가운데보다 150px 왼쪽 기준이라 긴 알림 앞부분이 화면 밖으로 잘렸음 */
+    @media (max-width: 760px) { #toast { left: 50%; } }
     /* 버그 건의: 패널 맨 위 버튼 + 입력 창 (관리자 도구 창과 같은 모양) */
     #side button.bugbtn { background: #e05030; font-weight: bold; margin: 0 0 10px; padding: 8px 10px; }
     #bugbox { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 45; }

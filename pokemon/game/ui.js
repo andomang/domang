@@ -197,9 +197,11 @@ class FightMenu extends Win {
   draw(ctx) {
     if (this.gims.length) {
       const on = this.g >= 0, label = on ? GIMMICK_NAME[this.gims[this.g]] + ' 준비!' : (document.body.classList.contains('mobile') ? 'X: ' : 'Q: ') + this.gims.map(g => GIMMICK_NAME[g]).join('/');   // 모바일은 X 버튼(메뉴)으로 켬
-      drawWindow(ctx, 4, 244, Math.max(150, textW(ctx, label, 20) + 50), 40, CHOICE_SKIN);
-      drawImg(ctx, 'Graphics/UI/Battle/cursor_mega.png', 0, on ? 46 : 0, 46, 46, 8, 246, 36, 36);
-      text(ctx, label, 46, 254, { size: 20, color: on ? '#e03050' : '#484848' });
+      // 왼쪽은 기술 정보 창(drawMoveInfo)이 쓰므로 오른쪽, 플레이어 상자 바로 위에 놓음
+      const gw = Math.max(150, textW(ctx, label, 20) + 50), gx = 508 - gw;
+      drawWindow(ctx, gx, 154, gw, 40, CHOICE_SKIN);
+      drawImg(ctx, 'Graphics/UI/Battle/cursor_mega.png', 0, on ? 46 : 0, 46, 46, gx + 4, 156, 36, 36);
+      text(ctx, label, gx + 42, 164, { size: 20, color: on ? '#e03050' : '#484848' });
     }
     drawImg(ctx, 'Graphics/UI/Battle/overlay_fight.png', 0, 288);
     const mons = this.b.p.mon.moves;
@@ -220,6 +222,20 @@ class FightMenu extends Win {
       text(ctx, 'PP: ' + m.pp + '/' + m.max, 448, 302, { size: 22, align: 'center', color: col, shadow: '#d0d0c8' });
       drawTypeIcon(ctx, md.t, 416, 336);
     }
+    if (m) this.drawMoveInfo(ctx, m, dyna);
+  }
+  // 고른 기술 정보 (테스터 건의): 분류·위력·명중 + 설명. 플레이어 상자(오른쪽)를 가리지 않게 왼쪽 위에
+  drawMoveInfo(ctx, m, dyna) {
+    const base = MOVES[m.id]; if (!base) return;
+    const zz = this.gims[this.g] === 'z' && typeof zMoveData === 'function' && zMoveData(this.b.p.mon, m.id);
+    const md = (dyna ? maxMoveData(this.b.p.mon, m.id) : zz) || base;
+    const cat = ['물리', '특수', '변화'][md.c] || '';
+    const pw = md.p > 1 ? md.p : '-', acc = md.a > 0 && md.a <= 100 ? md.a : '-';
+    // 설명 길이에 맞춰 창 높이를 정하고 아래(기술 버튼 위)에 붙임. 긴 설명(100자 넘음)도 7줄까지
+    const lines = wrapText(ctx, md.d || base.d || '', 216, 14).slice(0, 7), h = 36 + lines.length * 17, y0 = 286 - h;
+    drawWindow(ctx, 4, y0, 244, h, CHOICE_SKIN);
+    text(ctx, cat + '  위력 ' + pw + '  명중 ' + acc, 18, y0 + 8, { size: 17, color: md.c === 0 ? '#c03020' : md.c === 1 ? '#3050c0' : '#606068', shadow: null });
+    lines.forEach((l, i) => text(ctx, l, 18, y0 + 30 + i * 17, { size: 14, color: '#404048', shadow: null }));
   }
 }
 

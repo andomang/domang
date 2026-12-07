@@ -265,7 +265,7 @@ Object.defineProperty(StartMenu.prototype, 'items', {
   get() {
     const a = [];
     if (Flags.has('pokedex')) a.push(['포켓몬 도감', 'dex']);
-    if (Player.party.length) a.push(['포켓몬', 'party']);
+    if (Player.party.length) a.push(['포켓몬', 'party'], ['PC 박스', 'pc']);   // 어디서나 PC 박스 (ui.js 의 목록은 이 목록이 덮어써서 여기에도 넣어야 보임)
     a.push(['가방', 'bag'], ['퀘스트', 'journal'], ['지도', 'map']);
     if (Player.badges.length >= 3) a.push(['공중날기', 'fly']);
     a.push([Player.name, 'card'], ['저장', 'save'], ['설정', 'options'], ['닫기', 'close']);

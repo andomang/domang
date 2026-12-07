@@ -494,7 +494,9 @@ class Battle {
     }
     const target = this.f.mon;
     // 포획 계산 (3세대식)
-    const rate = SPECIES[target.species].cr;
+    // 전설·환상 전투(legend)는 포획률을 최소 30으로 (원래 3: 체력 1·잠듦·하이퍼볼이어도 약 5%라 테스터 건의 "너무 극악")
+    //   30이면 같은 조건에서 약 47%, 체력 가득·몬스터볼이면 약 4%
+    const rate = this.o.legend ? Math.max(30, SPECIES[target.species].cr) : SPECIES[target.species].cr;
     let bm = BALL_MOD[item] || 1;
     const stBonus = (target.status === 'SLP' || target.status === 'FRZ') ? 2 : (target.status ? 1.5 : 1);
     const a = Math.floor(((3 * target.maxhp - 2 * target.hp) * rate * bm) / (3 * target.maxhp) * stBonus);
