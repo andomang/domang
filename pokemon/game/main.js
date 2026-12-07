@@ -31,7 +31,8 @@ const SaveSys = {
     const w = Game.world;
     const p = { ...Player, party: Player.party.map(m => m.toJSON()), boxes: Player.boxes.map(b => b.map(m => m.toJSON())) };
     if (w) { p.map = w.key; p.x = w.player.x; p.y = w.player.y; p.dir = w.player.dir; }
-    try { localStorage.setItem(this.KEY, JSON.stringify(p)); } catch (e) { console.error(e); }
+    try { localStorage.setItem(this.KEY, JSON.stringify(p)); }
+    catch (e) { console.error(e); if (typeof toast === 'function') toast('저장하지 못했습니다! 브라우저 저장 공간을 확인해 주세요.'); }   // 예전엔 실패해도 조용히 넘어가 예전 기록이 남았음
     this.saveOptions();
   },
   saveOptions() { try { localStorage.setItem('astera_opts', JSON.stringify(Player.options)); } catch (e) { } },
@@ -406,7 +407,15 @@ class World {
       }
     }
   }
+  // 이 맵이 체육관이고 관장을 이겼는지 (이기면 남은 체육관 트레이너는 더 싸움을 걸지 않음)
+  //   예전엔 트레이너를 피해 관장을 먼저 이기면, 나가는 길에 남은 트레이너가 계속 싸움을 걸었음 (테스터 제보)
+  gymCleared() {
+    const L = (this.def.npcs || []).find(n => n.script === 'gymLeader');
+    const g = L && GYM_LEADERS[L.arg];
+    return !!(g && Player.badges.includes(g.badge));
+  }
   checkTrainers() {
+    if (this.gymCleared()) return false;
     for (const c of this.chars) {
       if (c.kind !== 'trainer' || Player.defeated[c.id]) continue;
       const [dx, dy] = DIRS[c.dir];
@@ -452,7 +461,7 @@ class World {
     if (c.sprite && c.move !== 'still' || c.kind === 'trainer') c.dir = OPP[this.player.dir];
     if (c.kind === 'npc' && c.sprite && c.sprite !== 'Object ball' && c.move === 'still' && !c.fixedDir) c.dir = OPP[this.player.dir];
     if (c.kind === 'trainer') {
-      if (Player.defeated[c.id]) { await say(c.data.after); return; }
+      if (Player.defeated[c.id] || this.gymCleared()) { await say(c.data.after); return; }
       await trainerEncounter(this, c, 0); return;
     }
     if (c.script) { await SCRIPTS[c.script](this, c, c.arg); return; }
@@ -1137,3 +1146,19 @@ async function boot() {
   titleFlow();
 }
 window.addEventListener('load', boot);
+
+// ---------------- 자동 저장 ----------------
+//   예전엔 메뉴 "저장"을 눌러야만 저장돼서, 휴대폰 뒤로 가기로 페이지를 벗어나면 마지막 수동 저장 뒤 진행이 모두 사라지고
+//   다시 들어왔을 때 한참 전 상황이 불러와졌음 (테스터 제보) → 맵을 옮길 때와 페이지를 벗어날 때 저장
+//   전투 중(필드가 아닐 때)에는 저장하지 않음: 전투 도중 상태로 이어지지 않게
+function autoSave() {
+  if (!Game.world || Game.scene !== Game.world || !Player || !Player.party.length) return;
+  if (window.Server && Server.reloading) return;   // 관리자 수정본으로 다시 불러오는 중엔 덮어쓰지 않음
+  SaveSys.save();
+}
+{
+  const _load = World.prototype.load;
+  World.prototype.load = function (...a) { const r = _load.apply(this, a); if (Game.world === this) autoSave(); return r; };
+}
+addEventListener('pagehide', autoSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });

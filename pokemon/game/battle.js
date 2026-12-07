@@ -441,6 +441,23 @@ class Battle {
     await this.say('도망칠 수 없었다!');
     return false;
   }
+  // 강제 교체 (드래곤테일·배대뒤치기·울부짖기·날려버리기): 상대를 끌어들이고 남은 포켓몬 중 무작위로 끌려 나옴
+  //   예전엔 야생에서 '도망쳤다'만 있고 트레이너 배틀에선 아무 일도 없었음 (테스터 제보)
+  async forceSwitch(target) {
+    const side = target === this.p ? 'p' : 'f';
+    if (target.dyna) { await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 꿈쩍도 하지 않는다!'); return; }
+    if (this.ab(target) === 'SUCTIONCUPS') { await this.abPop(target, target.name + J.eunneun(target.name).slice(target.name.length) + ' 흡반으로 버텼다!'); return; }
+    if (side === 'f' && this.wild) { await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 도망쳐 버렸다!'); this.result = 'run'; return; }
+    const pool = (side === 'p' ? Player.party : this.foeParty).filter(m => !m.fainted && m !== target.mon);
+    if (!pool.length) return;   // 끌려 나올 포켓몬이 없으면 아무 일도 없음
+    const next = pick(pool);
+    if (side === 'p' && this.ab(target) === 'NATURALCURE') target.mon.status = null;
+    await this.recall(side);
+    target.reset();
+    this[side] = null;
+    await this.sendOut(side, next);
+    await this.say(J.iga(next.name) + ' 끌려 나왔다!');
+  }
   async playerSwitch(idx) {
     const mon = Player.party[idx];
     if (this.p.dyna) await this.endDynamax('p');
@@ -795,7 +812,7 @@ class Battle {
     if (f === 'DisableTargetLastMoveUsed' && target.v.lastMove) { target.v.disabled = target.v.lastMove; await this.say(target.name + '의 ' + J.eulreul(moveName(target.v.lastMove)) + ' 봉인했다!'); return true; }
     if (f === 'CureUserPartyStatus') { Player.party.forEach(m => m.status = null); await this.say('동료의 상태 이상이 나았다!'); return true; }
     if (f === 'UserMakeSubstitute') { if (user.mon.hp <= user.mon.maxhp / 4) return false; await this.damage(user, Math.floor(user.mon.maxhp / 4)); user.v.endure = true; await this.say(user.name + '의 대타가 나타났다!'); return true; }
-    if (f === 'SwitchOutTargetStatusMove' && this.wild) { await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 도망쳐 버렸다!'); this.result = 'run'; return true; }
+    if (f === 'SwitchOutTargetStatusMove') { await this.forceSwitch(target); return true; }
     if (f === 'None' && md.p === 0) { await this.say('하지만 아무 일도 일어나지 않았다!'); return true; }
     if (/^Raise|^Lower/.test(f)) {
       // 다중 단계 등 파싱 실패 시 공격 1단계
@@ -821,6 +838,7 @@ class Battle {
     if (f === 'AttackAndSkipNextTurn') user.v.recharge = true;
     if (/^BindTarget/.test(f) && !target.mon.fainted && !target.v.bound) { target.v.bound = 4 + rand(2); await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 조임을 당했다!'); }
     if (/MultiTurnAttackConfuseUserAtEnd/.test(f) && chance(0.4)) await this.inflict(user, 'CONFUSE');
+    if (f === 'SwitchOutTargetDamagingMove' && dealt > 0 && !target.mon.fainted && !user.mon.fainted) { await this.forceSwitch(target); return; }
     // 부가 효과
     if (target.mon.fainted && !/User/.test(f)) return;
     let ch = md.ec > 0 ? md.ec / 100 : 1;
