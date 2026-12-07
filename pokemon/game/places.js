@@ -197,6 +197,10 @@ function markForceBelow(m) {
     markForceBelow(m);
     return m;
   };
+  // 실내도 같은 규칙: 포켓몬센터 카운터 앞에 선 캐릭터 머리가 카운터 윗줄에 가려지던 문제
+  const _buildIn = buildInteriorMap;
+  // eslint-disable-next-line no-global-assign
+  buildInteriorMap = function (key) { const m = _buildIn(key); markForceBelow(m); return m; };
 }
 
 // ============================================================
