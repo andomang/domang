@@ -30,23 +30,23 @@ public class EmailService
         {
             // 회원가입 인증
             "register" => (
-                "[Meta Search] 회원가입 인증 코드",
-                $"Meta Search 회원가입 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
+                "[domang] 회원가입 인증 코드",
+                $"domang 회원가입 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
             ),
             // 비밀번호 변경/찾기
             "password" => (
-                "[Meta Search] 비밀번호 변경 인증 코드",
-                $"Meta Search 비밀번호 변경을 위한 인증 코드입니다.\n\n인증 코드: {code}\n\n본인이 요청하지 않았다면 이 메일을 무시하세요.\n5분 이내에 입력해주세요."
+                "[domang] 비밀번호 변경 인증 코드",
+                $"domang 비밀번호 변경을 위한 인증 코드입니다.\n\n인증 코드: {code}\n\n본인이 요청하지 않았다면 이 메일을 무시하세요.\n5분 이내에 입력해주세요."
             ),
             // 아이디 찾기
             "find-id" => (
-                "[Meta Search] 아이디 찾기 인증 코드",
-                $"Meta Search 아이디 찾기를 위한 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
+                "[domang] 아이디 찾기 인증 코드",
+                $"domang 아이디 찾기를 위한 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
             ),
             // 기본값
             _ => (
-                "[Meta Search] 인증 코드",
-                $"Meta Search 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
+                "[domang] 인증 코드",
+                $"domang 인증 코드입니다.\n\n인증 코드: {code}\n\n5분 이내에 입력해주세요."
             )
         };
     }
@@ -63,7 +63,7 @@ public class EmailService
 
             string apiKey = _config["Brevo:ApiKey"] ?? "";
             string senderEmail = _config["Brevo:SenderEmail"] ?? "";
-            string senderName = _config["Brevo:SenderName"] ?? "Meta Search";
+            string senderName = _config["Brevo:SenderName"] ?? "domang";   // 보내는 사람 이름 (설정에 없을 때)
 
             var (subject, body) = GetEmailContent(purpose, code);
 

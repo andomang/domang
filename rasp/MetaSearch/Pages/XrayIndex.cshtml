@@ -1,0 +1,181 @@
+@page "/xrayindex"
+@model XrayIndexModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SiteXray 웹사이트 점검 도구 — 지금 고칠 것부터 | domang</title>
+    <meta name="description" content="주소만 넣으면 보안·검색 노출·속도·접근성 27개 항목을 점검하고, 규칙에 걸린 것 중 이 사이트에서 진짜 고칠 것만 골라 순서대로 알려 주는 웹사이트 점검 도구. 로그인 없이 무료." />
+    <!-- 검색엔진·공유 미리보기: 대표 주소 / Open Graph / 트위터 카드 / 구조화 데이터 -->
+    <link rel="canonical" href="https://domang.org/xrayindex" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="domang" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content="https://domang.org/xrayindex" />
+    <meta property="og:title" content="SiteXray 웹사이트 점검 도구 — 지금 고칠 것부터 | domang" />
+    <meta property="og:description" content="주소만 넣으면 보안·검색 노출·속도·접근성 27개 항목을 점검하고, 규칙에 걸린 것 중 이 사이트에서 진짜 고칠 것만 골라 순서대로 알려 주는 웹사이트 점검 도구. 로그인 없이 무료." />
+    <meta property="og:image" content="https://domang.org/img/og/xray.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SiteXray 웹사이트 점검 도구 — 지금 고칠 것부터 | domang" />
+    <meta name="twitter:description" content="주소만 넣으면 보안·검색 노출·속도·접근성 27개 항목을 점검하고, 규칙에 걸린 것 중 이 사이트에서 진짜 고칠 것만 골라 순서대로 알려 주는 웹사이트 점검 도구. 로그인 없이 무료." />
+    <meta name="twitter:image" content="https://domang.org/img/og/xray.jpg" />
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "WebApplication",
+      "name": "SiteXray",
+      "url": "https://domang.org/xray",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "ko",
+      "author": {
+        "@@type": "Person",
+        "name": "안도영",
+        "url": "https://domang.org/",
+        "sameAs": [
+          "https://github.com/andomang"
+        ]
+      },
+      "description": "주소만 넣으면 보안·검색 노출·속도·접근성 27개 항목을 점검하고, 규칙에 걸린 것 중 이 사이트에서 진짜 고칠 것만 골라 순서대로 알려 주는 웹사이트 점검 도구. 로그인 없이 무료.",
+      "image": "https://domang.org/img/og/xray.jpg"
+    }
+    </script>
+    <!-- 파비콘 -->
+    <!-- 탭 아이콘: domang D 로고 (반달 색 = 프로젝트 색), 옛 브라우저는 ico -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icons/d-xray.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- 테마: 저장된 선택이 있으면 그리기 전에 바로 적용 (깜빡임 방지). 없으면 기기 설정을 따름 -->
+    <script>
+        try { var t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) { }
+    </script>
+    <!-- 본문 글꼴: Pretendard (메인 포트폴리오와 같음) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <!-- 소개 페이지 공통 스타일 (흰 바탕 편집 디자인, 다크 모드 포함) -->
+    <link rel="stylesheet" href="/css/project.css" asp-append-version="true" />
+    <!-- 구글 애드센스 (설정에 게시자 ID가 있을 때만, 제외 경로 제외) -->
+    <partial name="_AdHead" />
+</head>
+<body class="p-xray">
+    <script>document.documentElement.classList.add('js');</script>
+    <!-- 광고: 넓은 화면(1290px 이상)에서 본문 양옆 고정 -->
+    <aside class="ad-side ad-left" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
+    <aside class="ad-side ad-right" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
+    <div class="wrap">
+        <!-- 상단: 포트폴리오로 / 테마 전환 / 바로가기 -->
+        <header class="topbar">
+            <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>domang.org</a>
+            <div class="top-actions">
+                <partial name="_SiteNav" model='@("projects")' />
+                <button type="button" class="theme-btn" id="themeBtn" aria-label="다크 모드로 바꾸기">
+                    <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+                    <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+                </button>
+                <a href="/xray" class="go">점검해 보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>
+            </div>
+        </header>
+
+        <main>
+            <!-- 첫 화면: 제목 / 한 문단 / 상태 -->
+            <section class="hero">
+                <h1>SiteXray</h1>
+                <p class="lede">주소만 넣으면 웹사이트의 보안·검색 노출·속도·접근성을 점검하고, 규칙에 걸린 것 가운데 이 사이트에서 정말 고칠 것만 골라 중요한 순서대로 알려 주는 점검 도구입니다.</p>
+                <div class="facts"><span class="status"><span class="dot"></span>운영 중</span><span>2026</span><span>로그인 없이 무료</span></div>
+            </section>
+
+            <!-- 실제 서비스 화면 (브라우저 창 틀) -->
+            <figure class="shot">
+                <div class="frame">
+                    <div class="chrome" aria-hidden="true"><i><b></b><b></b><b></b></i><span>domang.org/xray</span></div>
+                    <img src="/img/shots/xray.jpg?v=20261207" alt="SiteXray 결과 화면 — 'domang.org 지금 고칠 것 1개' 판정과 AI 한마디, 붉은 원 번호가 붙은 고칠 항목(http 를 https 로 넘기지 않음), 오른쪽에 점검 정보와 영역별 집계" width="960" height="600" />
+                </div>
+                <figcaption>이 사이트(domang.org)를 점검한 결과 화면.</figcaption>
+            </figure>
+
+            <!-- 주요 기능 -->
+            <section class="block">
+                <h2>주요 기능</h2>
+                <div>
+                    <ul class="feats">
+                        <li><h3>네 영역 27개 항목</h3><p>HTTPS·인증서·보안 헤더·쿠키, 제목·설명·공유 미리보기·robots.txt·사이트맵, 응답 시간·압축·페이지 크기, 언어·모바일 화면·대체 글·제목 순서를 한 번에 봅니다.</p></li>
+                        <li><h3>진짜 고칠 것만 앞에</h3><p>규칙에 걸린 항목을 AI가 한 번 더 읽고 '고칠 것', '확인해 볼 것', '그대로 둬도 되는 것'으로 나눕니다. 로그인 화면의 검색 제외처럼 일부러 그렇게 둔 설정을 문제로 몰지 않습니다.</p></li>
+                        <li><h3>왜, 그리고 어떻게</h3><p>항목마다 실제로 찾은 근거, 왜 문제인지, 무엇을 바꾸면 되는지를 쉬운 말로 적습니다.</p></li>
+                        <li><h3>결과 링크 30일</h3><p>점검 결과는 고유 주소로 30일 동안 남아 팀원에게 그대로 보낼 수 있습니다. 결과 화면은 검색엔진에 올리지 않습니다.</p></li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- 만든 이유 -->
+            <section class="block">
+                <h2>만든 이유</h2>
+                <div class="text">
+                    <p>제 저장소를 상용 점검 서비스로 검사해 보니 세 건 중 두 건이 실제로는 문제가 아니었습니다. 일부러 공개하는 키와 고정된 글자를 넣는 코드를 위험으로 표시한 것입니다. 점검 결과가 길어질수록 진짜 고칠 것은 묻히고, 작은 사이트 운영자는 무엇부터 해야 할지 알기 어렵습니다.</p>
+                    <p>그래서 개수를 늘리는 대신 줄이는 도구를 만들었습니다. 규칙으로 빠짐없이 찾고, 이 사이트에서 정말 문제인지는 따로 판단해, 첫 줄에 "지금 고칠 것 몇 개"만 보여 줍니다.</p>
+                </div>
+            </section>
+
+            <!-- 점검 방식 -->
+            <section class="block">
+                <h2>점검 방식</h2>
+                <div class="text">
+                    <p><strong>1. 읽기</strong> 입력한 주소의 첫 페이지와 robots.txt·사이트맵, http 주소를 한 번씩 요청합니다. 공개된 페이지만 읽고 로그인이나 숨은 파일은 건드리지 않습니다.</p>
+                    <p><strong>2. 규칙</strong> 받은 응답의 헤더·인증서·HTML을 27개 규칙으로 검사합니다. 결과는 항상 같은 규칙으로 나오므로 다시 점검해도 흔들리지 않습니다.</p>
+                    <p><strong>3. 판단</strong> 걸린 항목의 근거와 주소만 AI(Groq)에 한 번 보내 이 사이트에서 고칠 가치가 있는지 의견을 받습니다. AI가 늦거나 실패해도 규칙 결과는 그대로 보여 줍니다.</p>
+                    <p><strong>4. 안전</strong> 점검 도구가 내부망을 엿보는 통로가 되지 않게, 접속 직전에 실제 IP를 확인해 공개 주소만 허용하고 넘겨주기(리디렉션)도 단계마다 다시 검사합니다. 한 사람이 한 시간에 다섯 곳까지 새로 점검할 수 있습니다.</p>
+                </div>
+            </section>
+
+            <!-- 광고: 본문 중간 (버튼·링크와 떨어진 자리) -->
+            <div class="ad-mid"><partial name="_AdUnit" model='@("inline")' /></div>
+
+            <!-- 기술 -->
+            <section class="block">
+                <h2>기술</h2>
+                <div>
+                    <table class="stack">
+                        <tr><th scope="row">점검</th><td>ASP.NET Core 8 · SocketsHttpHandler (접속 IP 검사)</td></tr>
+                        <tr><th scope="row">판단</th><td>Groq API (openai/gpt-oss-120b)</td></tr>
+                        <tr><th scope="row">저장</th><td>PostgreSQL (jsonb) · 30일 보관</td></tr>
+                        <tr><th scope="row">운영</th><td>Raspberry Pi 4 · Kestrel · Cloudflare Tunnel</td></tr>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 광고: 본문 끝과 '점검' 버튼 구역 사이 — 링크·버튼에 붙지 않게 위아래 여백 + 구분선 -->
+            <div class="ad-mid"><partial name="_AdUnit" model='@("inline")' /></div>
+
+            <!-- 직접 써 보기 -->
+            <section class="cta">
+                <p>내 사이트를 점검해 보세요.</p>
+                <a href="/xray" class="go big">점검해 보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></a>
+            </section>
+
+            <!-- 다른 프로젝트로 바로 이동 -->
+            <nav class="others" aria-label="다른 프로젝트">
+                <h2>다른 프로젝트</h2>
+                <ul>
+                    <li><a href="/metaindex"><b>Meta Search</b><span>통합 검색엔진<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/pokeindex"><b>포켓몬스터 아스테라</b><span>브라우저 팬게임<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/driveindex"><b>Cloud Drive</b><span>개인 클라우드 드라이브<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/statusindex"><b>서버 상태</b><span>공개 모니터링<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                    <li><a href="/ottindex"><b>OTT Multi-View</b><span>Windows 데스크톱 앱<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></a></li>
+                </ul>
+            </nav>
+
+        </main>
+
+        <!-- 연락처 & 저작권 -->
+        <footer class="fine">
+            <span>&copy; 2026 안도영 · <a href="mailto:contact@@domang.org">contact@@domang.org</a> · 010-2583-1894</span>
+            <a href="/Privacy" class="u">개인정보처리방침</a>
+        </footer>
+    </div>
+    <script src="/js/theme.js" asp-append-version="true"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+using MetaSearch.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace MetaSearch.Pages;
+
+/// <summary>SiteXray (/xray): 주소 입력 → 점검 → /xray/{id} 결과 화면</summary>
+public class XrayModel : PageModel
+{
+    private readonly XrayService _xray;
+    public XrayModel(XrayService xray) => _xray = xray;
+
+    /// <summary>입력한 주소 (폼)</summary>
+    [BindProperty] public string Target { get; set; }
+    /// <summary>점검 실패 문구 (사용자에게 그대로 보임)</summary>
+    public string Error { get; private set; }
+    /// <summary>결과 화면일 때의 점검 결과</summary>
+    public XrayStored Result { get; private set; }
+
+    public IActionResult OnGet(string id)
+    {
+        if (id == null) return Page();
+        Result = _xray.Get(id);
+        return Result == null ? NotFound() : Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        // Cloudflare 터널 뒤라 실제 접속자 IP 는 CF-Connecting-IP 에 있음 (서버는 터널로만 열려 있어 위조 불가)
+        string ip = Request.Headers["CF-Connecting-IP"].FirstOrDefault() ?? HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+        try
+        {
+            string id = await _xray.ScanAsync(Target, ip, HttpContext.RequestAborted);
+            return Redirect("/xray/" + id);   // 새로고침해도 다시 점검하지 않게 결과 주소로 넘김
+        }
+        catch (XrayException e) { Error = e.Message; return Page(); }
+    }
+}

@@ -24,13 +24,18 @@ $statusFiles = @('rasp/MetaSearch/Services/StatusMonitor.cs',
   'rasp/MetaSearch/Pages/Status.cshtml', 'rasp/MetaSearch/Pages/Status.cshtml.cs',
   'rasp/MetaSearch/Pages/StatusIndex.cshtml', 'rasp/MetaSearch/Pages/StatusIndex.cshtml.cs',
   'rasp/status-worker')
-# 메타서치에서 뺄 파일 = 드라이브 + 서버 상태
-$splitOut = $driveFiles + ($statusFiles | Where-Object { $_ -like 'rasp/MetaSearch/*' })
+# SiteXray(웹사이트 점검 도구) 파일 (메타서치 쪽에서는 빠짐)
+$xrayFiles = @('rasp/MetaSearch/Services/XrayScanner.cs', 'rasp/MetaSearch/Services/XrayService.cs',
+  'rasp/MetaSearch/Pages/Xray.cshtml', 'rasp/MetaSearch/Pages/Xray.cshtml.cs',
+  'rasp/MetaSearch/Pages/XrayIndex.cshtml', 'rasp/MetaSearch/Pages/XrayIndex.cshtml.cs')
+# 메타서치에서 뺄 파일 = 드라이브 + 서버 상태 + SiteXray
+$splitOut = $driveFiles + ($statusFiles | Where-Object { $_ -like 'rasp/MetaSearch/*' }) + $xrayFiles
 # 저장소별: 원본 경로, 앞에서 떼어 낼 경로, 뺄 파일(정규식), 덮어쓸 README·CHANGELOG 폴더, 건드리지 않을 폴더
 $comps = @(
   @{ repo = 'pokemon_astera'; src = @('pokemon'); strip = 'pokemon/'; exclude = '^pokemon/AI_HANDOFF_PROMPT\.md$'; docs = $null; keep = @() },
   @{ repo = 'drive'; src = $driveFiles; strip = 'rasp/MetaSearch/'; exclude = '^$'; docs = 'rasp/repos/drive'; keep = @() },
   @{ repo = 'server-status'; src = $statusFiles; strip = 'rasp/'; exclude = '^$'; docs = 'rasp/repos/server-status'; keep = @() },
+  @{ repo = 'sitexray'; src = $xrayFiles; strip = 'rasp/MetaSearch/'; exclude = '^$'; docs = 'rasp/repos/sitexray'; keep = @() },
   @{ repo = 'meta-search'; src = @('rasp/MetaSearch'); strip = 'rasp/MetaSearch/'; exclude = '^(' + (($splitOut | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'; docs = 'rasp/repos/meta-search'; keep = @('legacy/') }
 )
 

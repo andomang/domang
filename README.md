@@ -32,4 +32,4 @@ pokemon/             포켓몬스터 아스테라 (index.html + game/)
 
 ## 연락처
 
-[metasearch@domang.org](mailto:metasearch@domang.org) · [github.com/andomang](https://github.com/andomang)
+[contact@domang.org](mailto:contact@domang.org) · [github.com/andomang](https://github.com/andomang)

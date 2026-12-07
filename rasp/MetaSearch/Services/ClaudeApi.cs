@@ -154,6 +154,13 @@ public class ClaudeApi
         return result;
     }
 
+    /// <summary>SiteXray 등 다른 기능에서 쓰는 일반 질문 (실패하면 빈 글자)</summary>
+    public async Task<string> AskAsync(string system, string user, int maxTokens)
+    {
+        string r = await CallNimAsync(user, system, maxTokens);
+        return r == "일반" ? "" : r;
+    }
+
     private const string FALLBACK_MODEL = "qwen/qwen3.8-27b";
 
     // Groq API 호출 — 120B 실패 시 qwen fallback 지원

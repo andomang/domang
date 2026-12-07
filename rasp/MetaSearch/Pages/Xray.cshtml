@@ -1,0 +1,478 @@
+@page "/xray/{id?}"
+@model XrayModel
+@using MetaSearch.Services
+@{
+    Layout = null;
+    var res = Model.Result;
+    var rep = res?.Report;
+
+    // 한국 시간 변환 (점검 시각은 UTC 로 저장됨)
+    var kst = TimeZoneInfo.FindSystemTimeZoneById(OperatingSystem.IsWindows() ? "Korea Standard Time" : "Asia/Seoul");
+    string Kst(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), kst).ToString("yyyy.MM.dd HH:mm");
+
+    // ── 문제 항목을 세 갈래로 나눔 ──
+    //   AI 판정이 있으면 그대로 따름: real → 고칠 것, maybe → 확인해 볼 것, fine → 그대로 둠
+    //   AI 판정이 없으면 규칙 중요도로: high·mid → 고칠 것, low → 확인해 볼 것
+    XrayAiNote NoteOf(string id) => res?.Ai?.Notes?.FirstOrDefault(n => n.Id == id);
+    string Bucket(XrayCheck c)
+    {
+        var n = NoteOf(c.Id);
+        if (n != null) return n.Verdict switch { "real" => "fix", "maybe" => "check", _ => "stet" };
+        return c.Level == "low" ? "check" : "fix";
+    }
+    int Rank(string level) => level switch { "high" => 0, "mid" => 1, _ => 2 };   // 중요한 것부터
+    // 같은 중요도면 AI 가 "고쳐야 함"이라고 본 항목을 앞에
+    var fails = rep?.Checks.Where(c => !c.Ok).OrderBy(c => Rank(c.Level)).ThenBy(c => NoteOf(c.Id)?.Verdict == "real" ? 0 : 1).ToList() ?? new List<XrayCheck>();
+    var fix = fails.Where(c => Bucket(c) == "fix").ToList();
+    var check = fails.Where(c => Bucket(c) == "check").ToList();
+    var stet = fails.Where(c => Bucket(c) == "stet").ToList();
+    var passed = rep?.Checks.Where(c => c.Ok).ToList() ?? new List<XrayCheck>();
+    string[] areas = { "보안", "검색 노출", "속도", "접근성" };
+
+    string level(string l) => l switch { "high" => "중요", "mid" => "보통", _ => "가벼움" };
+    string Size(int b) => b >= 1024 * 1024 ? (b / 1048576.0).ToString("0.0") + " MB" : (b / 1024.0).ToString("0") + " KB";
+    string host = rep == null ? "" : (Uri.TryCreate(rep.FinalUrl, UriKind.Absolute, out var fu) ? fu.Host : rep.Url);
+    string shareUrl = res == null ? "" : "https://domang.org/xray/" + res.Id;
+}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @if (res == null)
+    {
+        <title>SiteXray — 내 사이트, 지금 고칠 것부터 | domang</title>
+        <meta name="description" content="주소만 넣으면 보안·검색 노출·속도·접근성을 점검하고, 규칙에 걸린 것 중 이 사이트에서 진짜 고칠 것만 골라 순서대로 알려 줍니다. 로그인 없이 무료." />
+        <link rel="canonical" href="https://domang.org/xray" />
+        <meta property="og:url" content="https://domang.org/xray" />
+        <meta property="og:title" content="SiteXray — 내 사이트, 지금 고칠 것부터" />
+        <meta property="og:description" content="보안·검색 노출·속도·접근성을 점검하고 진짜 고칠 것만 순서대로." />
+    }
+    else
+    {
+        <title>@host 점검 결과 — 고칠 것 @(fix.Count)개 | SiteXray</title>
+        <!-- 결과 화면은 남의 사이트 이름이 들어가므로 검색엔진에 올리지 않음 -->
+        <meta name="robots" content="noindex" />
+        <meta property="og:url" content="@shareUrl" />
+        <meta property="og:title" content="@host 점검 결과 — 지금 고칠 것 @(fix.Count)개" />
+        <meta property="og:description" content="SiteXray 로 보안·검색 노출·속도·접근성을 점검한 결과입니다." />
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="domang" />
+    <meta property="og:locale" content="ko_KR" />
+    <!-- 탭 아이콘: domang D 로고, 이 프로젝트 색(교정 붉은 펜) -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icons/d-xray.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- 글꼴: 본문 Spoqa Han Sans Neo, 실제 주소·측정값·헤더 원문만 JetBrains Mono -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" />
+    <style>
+        /* ── 교정지 세계: 종이·잉크·1px 괘선 + 교정 펜 세 가지.
+              붉은 펜은 '지금 고칠 것'에만, 청색 연필은 '확인해 볼 것'에만, 녹색 잉크는 '그대로 둠'·통과에만 씀.
+              그림자·둥근 카드·그라디언트 없음 ── */
+        :root {
+            --paper: #faf8f3; --ink: #1f2328; --ink-2: #4f545b; --ink-3: #6a6f76;
+            --rule: #ddd6c8;          /* 1px 괘선 */
+            --rule-strong: #1f2328;
+            --red: #c2381f;           /* 교정 붉은 펜: 고칠 것 */
+            --red-wash: #f6e4dc;      /* 붉은 펜 옅은 바탕 (오류 문구) */
+            --blue: #2f5f9e;          /* 편집 청색 연필: 확인해 볼 것 */
+            --green: #4d6b57;         /* 녹색 잉크: 그대로 둠·통과 */
+            --field: #ffffff;         /* 입력칸 바탕 */
+            --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+            color-scheme: light;
+        }
+        * { box-sizing: border-box; }
+        html { background: var(--paper); }
+        body {
+            margin: 0; background: var(--paper); color: var(--ink);
+            font-family: "Spoqa Han Sans Neo", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+            font-size: 15px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+        }
+        ::selection { background: var(--red-wash); color: var(--ink); }
+        a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+        a:hover { color: var(--red); }
+        :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+        .mono { font-family: var(--mono); font-size: 0.9em; }
+
+        .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+
+        /* 머리줄 */
+        .top { border-bottom: 1px solid var(--rule-strong); }
+        .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+        .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+        .brand svg { width: 20px; height: 20px; }
+        .top nav { display: flex; gap: 20px; font-size: 14px; }
+        .top nav a { color: var(--ink-2); text-decoration: none; }
+        .top nav a:hover { color: var(--red); text-decoration: underline; }
+
+        /* ── 입력 화면 ── */
+        .intake { padding-block: 72px 56px; max-width: 760px; }
+        .intake h1 { margin: 0 0 14px; font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
+        .intake .lede { margin: 0 0 32px; color: var(--ink-2); font-size: 16px; max-width: 60ch; }
+        .ask label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        .ask .row { display: flex; gap: 8px; }
+        .ask input {
+            flex: 1; min-width: 0; height: 52px; padding: 0 16px; font: inherit; font-family: var(--mono); font-size: 16px;
+            color: var(--ink); background: var(--field); border: 1px solid var(--ink-3); border-radius: 2px;
+        }
+        .ask input::placeholder { color: var(--ink-3); }
+        .ask input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px rgba(47, 95, 158, 0.25); }
+        .ask button {
+            height: 52px; padding: 0 26px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer;
+            color: #fff; background: var(--ink); border: 1px solid var(--ink); border-radius: 2px;
+        }
+        .ask button:hover { background: var(--red); border-color: var(--red); }
+        .ask button:disabled { cursor: progress; background: var(--ink-3); border-color: var(--ink-3); }
+        .err { margin: 12px 0 0; padding: 10px 14px; background: var(--red-wash); border: 1px solid var(--red); color: var(--ink); font-size: 14px; }
+        .wait { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; min-height: 1.6em; }
+        .scope { margin: 48px 0 0; border-top: 1px solid var(--rule); }
+        .scope div { display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+        .scope dt { font-weight: 700; }
+        .scope dd { margin: 0; color: var(--ink-2); }
+        .fine-print { margin: 20px 0 0; color: var(--ink-3); font-size: 13px; max-width: 70ch; }
+
+        /* ── 결과 화면: 넓은 본문 열 + 오른쪽 여백 열(교정지 여백) ── */
+        .sheet { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 56px; padding-block: 40px 72px; }
+        .target { margin: 0 0 6px; font-family: var(--mono); font-size: 14px; color: var(--ink-2); }
+        .verdict h1 { margin: 0 0 8px; font-size: 44px; line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; }
+        .verdict h1 em { font-style: normal; color: var(--red); }
+        .verdict h1.clean em { color: var(--green); }
+        .tally { margin: 0 0 24px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+        .tally b { color: var(--ink); }
+        .ai { margin: 0 0 8px; padding: 16px 18px; border: 1px solid var(--rule); background: var(--field); max-width: 72ch; }
+        .ai b { display: block; font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 4px; }
+        .ai.none { background: transparent; color: var(--ink-2); font-size: 14px; }
+
+        h2 { margin: 48px 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
+        h2 .n { font-size: 15px; font-weight: 500; color: var(--ink-3); }
+        .h2-sub { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; }
+
+        /* 항목 하나: 왼쪽 여백 교정 표시 | 내용. 모든 항목이 같은 구조 */
+        .items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+        .item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+        .mark { width: 32px; height: 32px; display: grid; place-items: center; font-weight: 700; font-size: 14px; margin-top: 1px; }
+        .mark.fix { border: 2px solid var(--red); border-radius: 50%; color: var(--red); }
+        .mark.check { color: var(--blue); position: relative; }
+        .mark.check svg { position: absolute; inset: 0; width: 32px; height: 32px; }
+        .mark.check span { position: relative; top: 3px; font-size: 13px; }
+        .mark.stet { width: auto; justify-content: start; color: var(--green); font-style: italic; font-weight: 500; font-size: 15px;
+                     text-decoration: underline dotted var(--green); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+        .rule-line { margin: 0; font-size: 13px; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+        .rule-line .lv-high { color: var(--red); font-weight: 500; }
+        .found { margin: 2px 0 8px; font-size: 16px; font-weight: 500; line-height: 1.5; }
+        .stet-list .found { text-decoration: line-through; text-decoration-color: rgba(77, 107, 87, 0.55); text-decoration-thickness: 1px; }
+        .note { margin: 0 0 8px; font-size: 14px; }
+        .note i { font-style: normal; font-weight: 700; }
+        .fix-list .note i { color: var(--red); }
+        .check-list .note i { color: var(--blue); }
+        .stet-list .note i { color: var(--green); }
+        .why-fix { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 14px; }
+        .why-fix dt { color: var(--ink-3); }
+        .why-fix dd { margin: 0; color: var(--ink-2); max-width: 70ch; }
+
+        /* 통과 항목: 영역별로 접어 둠 */
+        .passed { border-top: 1px solid var(--rule-strong); }
+        .passed details { border-bottom: 1px solid var(--rule); }
+        .passed summary::-webkit-details-marker { display: none; }
+        .passed details[open] summary span { color: var(--ink-2); }
+        .passed summary { cursor: pointer; list-style: none; padding: 12px 0; font-weight: 500; display: flex; justify-content: space-between; gap: 12px; }
+        .passed summary span { color: var(--ink-3); font-weight: 400; }
+        .passed ul { margin: 0 0 14px; padding: 0; list-style: none; }
+        .passed li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 6px 0; font-size: 14px; border-top: 1px dashed var(--rule); }
+        .passed li span:last-child { color: var(--ink-3); }
+        .empty { margin: 0; padding: 16px 0; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+
+        /* 오른쪽 여백 열 */
+        .margin { align-self: start; position: sticky; top: 16px; display: grid; gap: 28px; font-size: 14px; }
+        .margin h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+        .meta { margin: 0; border-top: 1px solid var(--rule-strong); }
+        .meta div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+        .meta dt { color: var(--ink-3); }
+        .meta dd { margin: 0; }
+        .areas { width: 100%; border-collapse: collapse; }
+        .areas th, .areas td { padding: 7px 0; border-bottom: 1px solid var(--rule); text-align: right; font-weight: 400; }
+        .areas thead th { border-top: 1px solid var(--rule-strong); color: var(--ink-3); font-size: 12px; }
+        .areas th:first-child, .areas td:first-child { text-align: left; }
+        .areas .r { color: var(--red); font-weight: 700; }
+        .areas .b { color: var(--blue); }
+        .areas .z { color: var(--ink-3); }
+        .share .row { display: flex; gap: 6px; }
+        .share input { flex: 1; min-width: 0; height: 36px; padding: 0 8px; font-family: var(--mono); font-size: 12px; color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 2px; }
+        .share button, .again { height: 36px; padding: 0 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); background: transparent; border: 1px solid var(--ink-3); border-radius: 2px; white-space: nowrap; }
+        .share button:hover, .again:hover { border-color: var(--red); color: var(--red); }
+        .share p { margin: 6px 0 0; color: var(--ink-3); font-size: 12px; }
+        .again { display: inline-flex; align-items: center; text-decoration: none; }
+
+        footer { border-top: 1px solid var(--rule); padding-block: 20px 40px; color: var(--ink-3); font-size: 13px; }
+
+        @@media (max-width: 860px) {
+            .sheet { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 28px 56px; }
+            .margin { position: static; order: 2; }
+            .verdict h1 { font-size: 34px; }
+            .intake { padding-block: 40px 40px; }
+            .intake h1 { font-size: 30px; }
+        }
+        @@media (max-width: 480px) {
+            .wrap { padding-inline: 16px; }
+            .ask .row { flex-direction: column; }
+            .ask button { width: 100%; }
+            .scope div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+            .why-fix { grid-template-columns: minmax(0, 1fr); gap: 0; }
+            .why-fix dt { margin-top: 6px; }
+            .item { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+            .passed li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+        }
+    </style>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap">
+            <a class="brand" href="/xray" aria-label="SiteXray 처음 화면">
+                <svg viewBox="0 0 256 256" aria-hidden="true"><rect x="38" y="32" width="48" height="192" rx="8" fill="#1f2328"/><path fill="#c2381f" d="M106 32H122A96 96 0 0 1 122 224H106Z"/></svg>
+                SiteXray
+            </a>
+            <nav aria-label="사이트">
+                <a href="/xrayindex">소개</a>
+                <a href="/">domang</a>
+            </nav>
+        </div>
+    </header>
+
+    @if (res == null)
+    {
+        @* ── 입력 화면 ── *@
+        <main class="wrap">
+            <div class="intake">
+                <h1>주소를 넣으면, 지금 고칠 것부터 알려 드립니다</h1>
+                <p class="lede">보안·검색 노출·속도·접근성을 점검하고, 규칙에 걸린 것 가운데 이 사이트에서 정말 고칠 것과 그냥 둬도 되는 것을 나눠 드립니다. 로그인 없이 무료입니다.</p>
+
+                <form class="ask" method="post" id="ask">
+                    <label for="target">점검할 사이트 주소</label>
+                    <div class="row">
+                        <input id="target" name="Target" value="@Model.Target" placeholder="example.com" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" required maxlength="300" />
+                        <button type="submit" id="go">점검하기</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.Error))
+                    {
+                        <p class="err" role="alert">@Model.Error</p>
+                    }
+                    <!-- 점검 중 안내 (스크립트가 채움). 점검은 최대 45초 -->
+                    <p class="wait" id="wait" aria-live="polite"></p>
+                </form>
+
+                <dl class="scope">
+                    <div><dt>보안</dt><dd>HTTPS·인증서 만료, 보안 헤더, 쿠키 설정, 서버 버전 노출</dd></div>
+                    <div><dt>검색 노출</dt><dd>제목·설명, 대표 주소, 공유 미리보기, robots.txt·사이트맵, 검색 제외 설정</dd></div>
+                    <div><dt>속도</dt><dd>첫 응답 시간, 페이지 크기, 압축, 화면을 막는 스크립트, 이미지 늦게 불러오기</dd></div>
+                    <div><dt>접근성</dt><dd>언어 표시, 모바일 화면 설정, 이미지 대체 글, 입력칸 이름, 제목 순서</dd></div>
+                </dl>
+                <p class="fine-print">
+                    누구나 공개된 첫 페이지만 읽고, 로그인이나 숨은 파일은 건드리지 않습니다.
+                    한 사람이 한 시간에 @(XrayService.PerHour)곳까지 새로 점검할 수 있고, 같은 주소를 10분 안에 다시 넣으면 앞선 결과를 보여 드립니다.
+                    결과 링크는 30일 동안 남습니다. 문제 항목의 근거와 주소만 AI(Groq)에 보내 판단을 받습니다.
+                </p>
+            </div>
+        </main>
+    }
+    else
+    {
+        @* ── 결과 화면 ── *@
+        <main class="wrap sheet">
+            <div>
+                <section class="verdict" aria-labelledby="verdict">
+                    <p class="target">@rep.Url</p>
+                    @if (fix.Count > 0)
+                    {
+                        <h1 id="verdict">지금 고칠 것 <em>@(fix.Count)개</em></h1>
+                    }
+                    else
+                    {
+                        <h1 id="verdict" class="clean">지금 고칠 것 <em>없음</em></h1>
+                    }
+                    <p class="tally">
+                        <span>확인해 볼 것 <b>@check.Count</b></span>
+                        <span>그대로 둬도 되는 것 <b>@stet.Count</b></span>
+                        <span>통과 <b>@passed.Count</b> / @rep.Checks.Count</span>
+                    </p>
+                    @if (res.Ai != null && !string.IsNullOrWhiteSpace(res.Ai.Summary))
+                    {
+                        <p class="ai"><b>AI 한마디</b>@res.Ai.Summary</p>
+                    }
+                    else if (fails.Count > 0)
+                    {
+                        <p class="ai none">이번에는 AI 판단을 받지 못해, 규칙에 걸린 항목을 중요도 순으로 보여 드립니다.</p>
+                    }
+                </section>
+
+                @* 고칠 것 / 확인해 볼 것 / 그대로 둠 — 같은 항목 구조, 왼쪽 교정 표시만 다름 *@
+                @{
+                    var groups = new[]
+                    {
+                        (key: "fix", title: "지금 고칠 것", sub: "이 사이트에서 실제로 문제가 되는 것, 중요한 것부터입니다.", list: fix),
+                        (key: "check", title: "확인해 볼 것", sub: "사이트 성격에 따라 문제일 수도 아닐 수도 있습니다.", list: check),
+                        (key: "stet", title: "그대로 둬도 되는 것", sub: "규칙에는 걸렸지만 이 사이트에서는 문제가 아니라고 본 항목입니다.", list: stet),
+                    };
+                }
+                @foreach (var g in groups)
+                {
+                    if (g.list.Count == 0 && g.key != "fix") { continue; }
+                    <section aria-labelledby="h-@g.key">
+                        <h2 id="h-@g.key">@g.title <span class="n">@(g.list.Count)개</span></h2>
+                        <p class="h2-sub">@g.sub</p>
+                        @if (g.list.Count == 0)
+                        {
+                            <p class="empty">고칠 것이 없습니다. 아래 통과 항목을 확인해 보세요.</p>
+                        }
+                        else
+                        {
+                            <ol class="items @(g.key)-list">
+                                @for (int i = 0; i < g.list.Count; i++)
+                                {
+                                    var c = g.list[i];
+                                    var n = NoteOf(c.Id);
+                                    <li class="item">
+                                        @if (g.key == "fix")
+                                        {
+                                            <span class="mark fix" aria-hidden="true">@(i + 1)</span>
+                                        }
+                                        else if (g.key == "check")
+                                        {
+                                            <span class="mark check" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 L30 28 H2 Z" fill="none" stroke="#2f5f9e" stroke-width="2" stroke-linejoin="round"/></svg><span>@(i + 1)</span></span>
+                                        }
+                                        else
+                                        {
+                                            <span class="mark stet" aria-hidden="true">stet</span>
+                                        }
+                                        <div>
+                                            <p class="rule-line">
+                                                <span>@c.Area</span>
+                                                <span>기준: @c.Title</span>
+                                                <span class="lv-@c.Level">중요도 @level(c.Level)</span>
+                                            </p>
+                                            <p class="found">@c.Evidence</p>
+                                            @if (n != null && !string.IsNullOrWhiteSpace(n.Note))
+                                            {
+                                                <p class="note"><i>AI</i> @n.Note</p>
+                                            }
+                                            @if (g.key != "stet")
+                                            {
+                                                <dl class="why-fix">
+                                                    <dt>왜 문제인가</dt><dd>@c.Why</dd>
+                                                    <dt>고치는 법</dt><dd>@c.Fix</dd>
+                                                </dl>
+                                            }
+                                            else
+                                            {
+                                                <dl class="why-fix">
+                                                    <dt>규칙의 이유</dt><dd>@c.Why</dd>
+                                                </dl>
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                }
+
+                <section aria-labelledby="h-pass">
+                    <h2 id="h-pass">통과한 항목 <span class="n">@(passed.Count)개</span></h2>
+                    <div class="passed">
+                        @foreach (var a in areas)
+                        {
+                            var ps = passed.Where(c => c.Area == a).ToList();
+                            if (ps.Count == 0) { continue; }
+                            <details>
+                                <summary>@a <span>@(ps.Count)개 통과 · 펼쳐 보기</span></summary>
+                                <ul>
+                                    @foreach (var c in ps)
+                                    {
+                                        <li><span>@c.Title</span><span>@c.Evidence</span></li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </div>
+                </section>
+            </div>
+
+            @* 오른쪽 여백: 점검 정보 · 영역별 집계 · 공유 *@
+            <aside class="margin" aria-label="점검 정보">
+                <div>
+                    <h3>점검 정보</h3>
+                    <dl class="meta">
+                        <div><dt>점검 시각</dt><dd>@Kst(rep.ScannedUtc)</dd></div>
+                        <div><dt>최종 주소</dt><dd class="mono">@rep.FinalUrl</dd></div>
+                        <div><dt>응답</dt><dd class="mono">HTTP @rep.Status · @(rep.Ms)ms · @Size(rep.Bytes)</dd></div>
+                        @if (rep.Redirects.Count > 0)
+                        {
+                            <div><dt>넘겨짐</dt><dd>@(rep.Redirects.Count)번</dd></div>
+                        }
+                    </dl>
+                </div>
+                <div>
+                    <h3>영역별</h3>
+                    <table class="areas">
+                        <thead><tr><th scope="col">영역</th><th scope="col">고칠</th><th scope="col">확인</th><th scope="col">통과</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in areas)
+                            {
+                                int f = fix.Count(c => c.Area == a), k = check.Count(c => c.Area == a), p = passed.Count(c => c.Area == a);
+                                <tr>
+                                    <th scope="row">@a</th>
+                                    <td class="@(f > 0 ? "r" : "z")">@f</td>
+                                    <td class="@(k > 0 ? "b" : "z")">@k</td>
+                                    <td>@p</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="share">
+                    <h3>결과 링크</h3>
+                    <div class="row">
+                        <input id="share" value="@shareUrl" readonly aria-label="결과 링크" />
+                        <button type="button" id="copy">복사</button>
+                    </div>
+                    <p id="copied" aria-live="polite">30일 동안 이 주소로 다시 볼 수 있습니다.</p>
+                </div>
+                <div>
+                    <a class="again" href="/xray">다른 사이트 점검하기</a>
+                </div>
+            </aside>
+        </main>
+    }
+
+    <footer>
+        <div class="wrap">SiteXray · 안도영이 만들고 domang.org 라즈베리파이에서 운영합니다 · <a href="/xrayindex">만든 방법</a></div>
+    </footer>
+
+    <script>
+        // 점검 요청 중: 버튼을 잠가 두 번 보내지 않게 하고, 지난 시간을 보여 줌 (점검은 최대 45초)
+        (function () {
+            var form = document.getElementById('ask');
+            if (form) {
+                form.addEventListener('submit', function () {
+                    var btn = document.getElementById('go'), wait = document.getElementById('wait'), s = 0;
+                    btn.disabled = true; btn.textContent = '점검 중…';
+                    wait.textContent = '사이트를 읽는 중입니다. 보통 10초 안팎, 길면 45초까지 걸립니다.';
+                    setInterval(function () { s++; wait.textContent = '사이트를 읽는 중입니다 · ' + s + '초 (최대 45초)'; }, 1000);
+                });
+            }
+            // 결과 링크 복사: 안 되는 브라우저면 글자를 선택해 두어 직접 복사하게 함
+            var copy = document.getElementById('copy');
+            if (copy) {
+                copy.addEventListener('click', function () {
+                    var box = document.getElementById('share'), msg = document.getElementById('copied');
+                    var done = function () { msg.textContent = '복사했습니다.'; };
+                    var fallback = function () { box.select(); msg.textContent = '선택해 두었습니다. Ctrl+C 로 복사하세요.'; };
+                    if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(done, fallback); else fallback();
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

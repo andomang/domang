@@ -81,6 +81,8 @@ builder.Services.AddSingleton<ConnectionTracker>();
 builder.Services.AddSingleton<VisitorNotifier>();
 
 // 서버 상태 모니터 (/status): 1분마다 서비스·DB·서버 상태를 재서 기록하고 장애를 텔레그램으로 알림
+// SiteXray 웹사이트 점검 (/xray): 점검·저장·회수 제한 — Services/XrayScanner.cs, XrayService.cs
+builder.Services.AddSingleton<XrayService>();
 builder.Services.AddSingleton<StatusMonitor>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<StatusMonitor>());
 
@@ -1629,9 +1631,9 @@ app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
         sb.AppendLine($"  <url><loc>{site}{path}</loc>{(lastmod != null ? $"<lastmod>{lastmod}</lastmod>" : "")}</url>");
 
     // 고정 페이지: 메인 포트폴리오 → 프로젝트 소개 → 서비스
-    foreach (var path in new[] { "/", "/metaindex", "/pokeindex", "/driveindex", "/statusindex", "/ottindex",
+    foreach (var path in new[] { "/", "/metaindex", "/pokeindex", "/driveindex", "/statusindex", "/xrayindex", "/ottindex",
                                  "/metasearch", "/metasearch/community", "/metasearch/report", "/metasearch/eval",
-                                 "/pokemon", "/status", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
+                                 "/pokemon", "/status", "/xray", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
         Url(path);
 
     // 개발 노트 목록 + 글 (글마다 작성일)

@@ -8,6 +8,7 @@ https://domang.org/metasearch/eval
 https://domang.org/metasearch/report
 https://domang.org/notes
 https://domang.org/notes/3d-printed-server-tower
+https://domang.org/notes/account-mail-domang
 https://domang.org/notes/cloudflare-tunnel-no-port-forwarding
 https://domang.org/notes/drive-mobile-hidden-panel
 https://domang.org/notes/hdd-power-usb-hub
@@ -23,6 +24,7 @@ https://domang.org/notes/search-console-reports
 https://domang.org/notes/search-quality-evaluation
 https://domang.org/notes/search-snippet-load-failed
 https://domang.org/notes/server-status-monitoring
+https://domang.org/notes/sitexray-ssrf
 https://domang.org/notes/ssh-brute-force-defense
 https://domang.org/notes/upload-security-checklist
 https://domang.org/notes/webforms-to-aspnet-core-8
@@ -32,3 +34,5 @@ https://domang.org/pokemon
 https://domang.org/Privacy
 https://domang.org/status
 https://domang.org/statusindex
+https://domang.org/xray
+https://domang.org/xrayindex
