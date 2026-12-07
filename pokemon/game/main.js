@@ -283,10 +283,13 @@ class World {
     this.updateCamera();
     if (this.nameShow > 0) this.nameShow--;
     if (!inputOK || this.busy || p.moving) return;
-    // 메뉴
-    if (Input.trig('B') || Input.trig('menu')) { SE.menu(); Game.open(new StartMenu()); return; }
+    // 메뉴: X(메뉴)는 바로, B 는 '눌렀다 뗐는데 그사이 걷지 않았을 때'만 (닌텐도 포켓몬처럼 B 누른 채 걸으면 달리기)
+    if (Input.trig('menu')) { this.bDown = false; SE.menu(); Game.open(new StartMenu()); return; }
+    if (Input.trig('B')) { this.bDown = true; this.bMoved = false; }   // 필드에서 새로 누른 B 만 (대화를 B 로 닫은 뒤 손을 떼도 메뉴가 열리지 않게)
+    if (this.bDown && !Input.held.B) { this.bDown = false; if (!this.bMoved) { SE.menu(); Game.open(new StartMenu()); return; } }
     if (Input.trig('A')) { this.interact(); return; }
     const d = Input.dir();
+    if (d && this.bDown) this.bMoved = true;
     if (!d) { this.turnDelay = 0; this.wasWalking = false; return; }
     if (p.dir !== d && Input.pressed[d] && !this.wasWalking) { p.dir = d; this.turnDelay = 3; return; }
     if (this.turnDelay > 0) { this.turnDelay--; if (Input.held[d]) return; return; }
@@ -325,7 +328,7 @@ class World {
       // 따라오는 포켓몬과 위치 교환
       this.bump(); return;
     }
-    const run = Input.held.run;
+    const run = Input.held.run || (this.bDown && Input.held.B);   // 달리기 키(토글) 또는 B 누른 채 이동
     const oldX = p.x, oldY = p.y;
     p.startMove(d, run ? 4 : 2);
     if (run) p.sprite = Player.gender === 'F' ? 'girl_run' : 'boy_run';

@@ -31,13 +31,16 @@ const Touch = {
     const wrap = document.createElement('div'); wrap.id = 'touch';
     wrap.innerHTML =
       '<div id="tc-pad" class="tc-group"><div class="tc-handle">⠿</div><div class="pad"><div class="knob"></div></div></div>' +
-      '<div id="tc-btns" class="tc-group"><div class="tc-handle">⠿</div><div class="btns"><button data-k="B" class="b">B</button><button data-k="A" class="a">A</button><button data-k="run" class="r tog">달리기</button></div></div>' +
-      '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="menu">메뉴</button><button data-k="L">L</button><button data-k="R">R</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button></div></div>';
+      // 닌텐도 배치: 위 X(메뉴) · 오른쪽 A(결정) · 아래 B(취소, 누른 채 이동하면 달리기) · 왼쪽 Y(달리기 켜기/끄기)
+      '<div id="tc-btns" class="tc-group"><div class="tc-handle">⠿</div><div class="btns">' +
+        '<button data-k="menu" class="x">X<small>메뉴</small></button><button data-k="A" class="a">A<small>결정</small></button>' +
+        '<button data-k="B" class="b">B<small>취소·달리기</small></button><button data-k="run" class="y tog">Y<small>달리기</small></button></div></div>' +
+      '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="L">L</button><button data-k="R">R</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button><button id="tc-bug">건의</button></div></div>';
     document.body.appendChild(wrap);
     // 기본 위치
     const W = innerWidth, H = innerHeight, saved = this.loadPos();
     const cb = Game.canvas ? Game.canvas.getBoundingClientRect().bottom : 320;
-    const def = { 'tc-pad': { l: '16px', t: (H - 200) + 'px' }, 'tc-btns': { l: (W - 190) + 'px', t: (H - 190) + 'px' }, 'tc-sys': { l: Math.max(8, W / 2 - 160) + 'px', t: Math.min(H - 260, cb + 6) + 'px' } };
+    const def = { 'tc-pad': { l: '16px', t: (H - 200) + 'px' }, 'tc-btns': { l: (W - 200) + 'px', t: (H - 214) + 'px' }, 'tc-sys': { l: Math.max(8, W / 2 - 160) + 'px', t: Math.min(H - 260, cb + 6) + 'px' } };
     for (const id in def) { const e = document.getElementById(id), p = saved[id] || def[id]; e.style.left = p.l; e.style.top = p.t; this.clampEl(e); }
     this.bindPad(); this.bindButtons(); this.bindDrag();
   },
@@ -76,6 +79,8 @@ const Touch = {
     });
     document.getElementById('tc-speed').addEventListener('click', () => { const l = [1, 2, 4, 8]; setSpeed(l[(l.indexOf(Game.speed) + 1) % l.length]); toast('게임 속도 ' + Game.speed + '배'); });
     document.getElementById('tc-panel').addEventListener('click', () => document.body.classList.toggle('show-side'));
+    // 버그 건의 (모바일에서도 바로 보이게 메뉴 줄에)
+    document.getElementById('tc-bug').addEventListener('click', () => { if (!this.edit) BugReport.open(); });
     document.getElementById('tc-edit').addEventListener('click', () => {
       this.edit = !this.edit; document.body.classList.toggle('tc-editing', this.edit);
       toast(this.edit ? '컨트롤러를 끌어서 위치를 옮기세요. 다시 "배치"를 누르면 저장됩니다.' : '컨트롤러 위치를 저장했습니다');

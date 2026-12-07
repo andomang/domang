@@ -131,6 +131,11 @@
             <!-- ═══ 포켓몬스터 아스테라 (게임 기록·소포) ═══ -->
             <section class="pane" id="pane-poke" hidden>
                 <div class="pane-head"><h2>포켓몬스터 아스테라</h2><span class="sub">회원별 게임 기록 보기·수정, 이상한 소포 보내기</span><span class="sp"></span><a class="btn sm" href="/pokemon">게임 열기</a></div>
+                <!-- 버그 건의: 게임 화면의 '버그 건의'로 들어옴. 확인하면 서버에서 완전히 지움 -->
+                <section class="box-line bugs" id="pokeBugs" style="margin-bottom:16px">
+                    <div class="ph"><b>버그 건의</b><span class="muted" id="bugCount" style="font-size:13px"></span><span class="sp"></span><button type="button" id="bugReload">새로고침</button></div>
+                    <div id="bugList"><div class="empty">불러오는 중…</div></div>
+                </section>
                 <p class="note" id="pokeLoading">게임 데이터를 불러오는 중…</p>
                 <div class="poke-grid" id="pokeMain" hidden>
                     <section class="box-line">

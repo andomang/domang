@@ -231,6 +231,16 @@ _ = Task.Run(async () =>
                     claimed_at TIMESTAMP    NOT NULL DEFAULT NOW(),
                     PRIMARY KEY (parcel_id, userid)
                 )");
+            // 버그 건의: 게임 화면의 '버그 건의'로 받음 (비회원도 가능). 관리자가 '확인'하면 바로 지움 → 쌓이지 않음
+            Dapper.SqlMapper.Execute(conn, @"
+                CREATE TABLE IF NOT EXISTS astera_bugs (
+                    id         SERIAL        PRIMARY KEY,
+                    userid     VARCHAR(50)   NULL,
+                    message    VARCHAR(1000) NOT NULL,
+                    place      VARCHAR(200)  NOT NULL DEFAULT '',
+                    agent      VARCHAR(200)  NOT NULL DEFAULT '',
+                    created_at TIMESTAMP     NOT NULL DEFAULT NOW()
+                )");
             Console.WriteLine("[Pokemon] 아스테라 데이터 테이블 준비 완료");
             return;
         }
@@ -895,6 +905,50 @@ app.MapDelete("/api/astera/admin/parcels/{id:int}", (int id, HttpContext ctx, Db
     if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
     using var conn = db.OpenConnection();
     Dapper.SqlMapper.Execute(conn, "DELETE FROM astera_parcels WHERE id = @id", new { id });
+    return Results.Json(new { ok = true });
+});
+
+// ── 아스테라 버그 건의 ─────────────────────────────────────────
+// 보내기: 로그인 안 해도 됨. IP 는 저장하지 않고 횟수 제한에만 씀 (10분에 3번)
+app.MapPost("/api/astera/bugs", async (HttpContext ctx, DbService db) =>
+{
+    if (IsRateLimited($"bug:{GetRealIp(ctx)}", 3, 600)) return Results.Json(new { ok = false, error = "잠시 후 다시 보내 주세요. (10분에 3번까지)" });
+    System.Text.Json.JsonElement b;
+    try { b = await System.Text.Json.JsonSerializer.DeserializeAsync<System.Text.Json.JsonElement>(ctx.Request.Body); }
+    catch (System.Text.Json.JsonException) { return Results.BadRequest(); }
+    string S(string k) => b.ValueKind == System.Text.Json.JsonValueKind.Object && b.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
+    string message = S("message"), place = S("place");
+    if (message.Length < 5 || message.Length > 1000) return Results.Json(new { ok = false, error = "내용을 5~1000자로 적어 주세요." });
+    if (place.Length > 200) place = place[..200];
+    string agent = ctx.Request.Headers.UserAgent.ToString();
+    if (agent.Length > 200) agent = agent[..200];
+    using var conn = db.OpenConnection();
+    // 장난으로 마구 보내도 저장 공간이 늘지 않게, 확인 안 한 건의는 300개까지만
+    if (Dapper.SqlMapper.ExecuteScalar<long>(conn, "SELECT count(*) FROM astera_bugs") >= 300)
+        return Results.Json(new { ok = false, error = "건의함이 가득 찼습니다. 잠시 후 다시 보내 주세요." });
+    Dapper.SqlMapper.Execute(conn, "INSERT INTO astera_bugs (userid, message, place, agent) VALUES (@uid, @message, @place, @agent)",
+        new { uid = ctx.Session.GetString("UserID"), message, place, agent });
+    return Results.Json(new { ok = true });
+});
+// 관리자: 건의 목록 (오래된 것부터)
+app.MapGet("/api/astera/admin/bugs", (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    ctx.Response.Headers.CacheControl = "no-store";
+    using var conn = db.OpenConnection();
+    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, created_at FROM astera_bugs ORDER BY id");
+    return Results.Json(rows.Select(r => new { id = (int)r.id, userId = (string?)r.userid, message = (string)r.message, place = (string)r.place, agent = (string)r.agent, createdAt = (DateTime)r.created_at }));
+});
+// 관리자: 확인 = 완전히 지움 (보관하지 않음)
+app.MapDelete("/api/astera/admin/bugs/{id:int}", (int id, HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    using var conn = db.OpenConnection();
+    Dapper.SqlMapper.Execute(conn, "DELETE FROM astera_bugs WHERE id = @id", new { id });
     return Results.Json(new { ok = true });
 });
 

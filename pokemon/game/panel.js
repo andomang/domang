@@ -84,6 +84,8 @@ const Panel = {
     const h = [];
     // 맨 위: domang.org 홈으로 나가는 링크 (모바일은 '설정' 버튼으로 이 패널을 열면 보임)
     h.push('<a class="home" href="/">← domang.org 홈</a>');
+    // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
+    h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
     h.push('<h2>개인 설정</h2>');
     // 계정
     if (Account.user) {
@@ -132,6 +134,7 @@ const Panel = {
     });
     on('p-logout', 'click', () => { Account.logout(); toast('로그아웃했습니다'); this.render(); });
     on('p-admin', 'click', () => Admin.open());
+    on('p-bug', 'click', () => BugReport.open());
     this.el.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
     this.el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => { this.capturing = b.dataset.key; this.render(); b.blur(); document.activeElement && document.activeElement.blur(); }));
     on('p-keyreset', 'click', () => { Input.map = { ...DEFAULT_KEYMAP }; Settings.save(); this.render(); });
@@ -148,6 +151,41 @@ const Panel = {
   },
 };
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// ---------------- 버그 건의 (모달) ----------------
+// 로그인하지 않아도 보낼 수 있음. 서버(/api/astera/bugs)가 횟수를 제한하고, 관리자 화면에서 확인하면 지움
+const BugReport = {
+  open() {
+    let m = document.getElementById('bugbox');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'bugbox'; document.body.appendChild(m);
+      m.addEventListener('mousedown', e => { if (e.target === m) this.close(); });
+    }
+    m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="bug-h">' +
+      '<div class="mh"><span id="bug-h">버그·불편한 점 건의</span><button class="sm" id="bug-x" aria-label="닫기">닫기</button></div>' +
+      '<p class="muted" style="margin:0 0 8px">어디서 무엇을 했더니 어떻게 됐는지 적어 주세요. 지금 있는 장소와 진행 상황은 자동으로 함께 보냅니다.</p>' +
+      '<textarea id="bug-msg" maxlength="1000" placeholder="예: 유전자쐐기를 가방에서 골랐는데 사용한다가 안 나와요."></textarea>' +
+      '<div class="row"><span class="muted" id="bug-n">0 / 1000</span><span style="flex:1"></span><button id="bug-send" class="gold">보내기</button></div>' +
+      '<div class="err" id="bug-err" role="alert"></div></div>';
+    m.style.display = 'flex';
+    const $ = id => document.getElementById(id), ta = $('bug-msg');
+    ta.addEventListener('input', () => { $('bug-n').textContent = ta.value.length + ' / 1000'; });
+    $('bug-x').addEventListener('click', () => this.close());
+    $('bug-send').addEventListener('click', () => this.send());
+    ta.focus();
+  },
+  close() { const m = document.getElementById('bugbox'); if (m) m.style.display = 'none'; document.activeElement && document.activeElement.blur(); },
+  send() {
+    const $ = id => document.getElementById(id), msg = $('bug-msg').value.trim(), btn = $('bug-send');
+    if (msg.length < 5) { $('bug-err').textContent = '내용을 5자 이상 적어 주세요.'; return; }
+    btn.disabled = true; $('bug-err').textContent = '';
+    fetch('/api/astera/bugs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, place: Panel.status() }) })
+      .then(r => r.json())
+      .then(d => { btn.disabled = false; if (d.ok) { this.close(); toast('건의를 보냈습니다. 고맙습니다!'); } else $('bug-err').textContent = d.error || '보내지 못했습니다.'; })
+      .catch(() => { btn.disabled = false; $('bug-err').textContent = '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'; });
+  },
+};
+window.BugReport = BugReport;
 
 // ---------------- 관리자 도구 (모달) ----------------
 const Admin = {

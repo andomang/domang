@@ -303,8 +303,40 @@
         }).catch(dfail);
     }
 
+    // ═══ 아스테라 버그 건의 — '확인'을 누르면 서버에서 지움 (보관하지 않음) ═══
+    function loadBugs() {
+        var box = $('bugList');
+        fetch('/api/astera/admin/bugs', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (list) {
+                $('bugCount').textContent = list.length ? list.length + '건' : '';
+                box.innerHTML = '';
+                if (!list.length) { box.innerHTML = '<div class="empty">새 건의가 없습니다.</div>'; return; }
+                list.forEach(function (b) {
+                    // 사용자가 쓴 글은 textContent 로만 넣음 (HTML 로 해석하지 않음)
+                    var row = document.createElement('div'); row.className = 'bug';
+                    var meta = document.createElement('div'); meta.className = 'bug-meta';
+                    meta.textContent = new Date(b.createdAt).toLocaleString('ko-KR') + ' · ' + (b.userId || '비회원') + (b.place ? ' · ' + b.place : '');
+                    var msg = document.createElement('p'); msg.className = 'bug-msg'; msg.textContent = b.message;
+                    var ua = document.createElement('div'); ua.className = 'bug-ua'; ua.textContent = b.agent;
+                    var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = '확인 (지우기)';
+                    ok.addEventListener('click', function () {
+                        ok.disabled = true;
+                        fetch('/api/astera/admin/bugs/' + b.id, { method: 'DELETE', credentials: 'same-origin' })
+                            .then(function (r) { if (!r.ok) throw 0; loadBugs(); })
+                            .catch(function () { ok.disabled = false; alert('지우지 못했습니다.'); });
+                    });
+                    row.appendChild(meta); row.appendChild(msg); row.appendChild(ua); row.appendChild(ok);
+                    box.appendChild(row);
+                });
+            })
+            .catch(function () { box.innerHTML = '<div class="empty">건의를 불러오지 못했습니다.</div>'; });
+    }
+    $('bugReload').addEventListener('click', loadBugs);
+
     // ═══ 포켓몬스터 아스테라 — 게임 데이터(수 MB)를 이 메뉴를 열 때만 불러옴 ═══
     function loadPoke() {
+        loadBugs();
         var b = document.body.getAttribute('data-bust') || '0';
         var files = ['gamedata.js', 'ko.js', 'ko_moves.js', 'ko_misc.js', 'admin_meta.js'].map(function (f) { return '/pokemon/game/' + f + '?b=' + b; });
         files.push('/js/admin-poke.js?b=' + b);
