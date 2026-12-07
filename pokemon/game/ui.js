@@ -722,10 +722,12 @@ async function useItemField(id, noteFn, bagScreen) {
     await noteFn(J.eulreul(itemName(id)) + ' 뿌렸다! 약한 야생 포켓몬이 나오지 않는다.'); return;
   }
   if (id === 'ESCAPEROPE') {
-    if (!Game.world || !Game.world.def.outdoor) { await noteFn('여기서는 쓸 수 없다!'); return; }
+    const cave = Game.world && Game.world.def.cave;   // 동굴 안: 원작처럼 들어온 입구 앞으로
+    if (!Game.world || !(Game.world.def.outdoor || cave)) { await noteFn('여기서는 쓸 수 없다!'); return; }
     Bag.remove(id); if (bagScreen) bagScreen.close(null);
     Game.closeAllUI();
-    await Game.world.warpToHeal(); return;
+    if (cave) await Game.world.exitInterior(); else await Game.world.warpToHeal();
+    return;
   }
   const t = await Game.open(new PartyScreen({ mode: 'item', item: id, msg: '누구에게 사용할까요?' }));
   if (t < 0) return;
@@ -1065,7 +1067,7 @@ class OptionsScreen extends Win {
       ['텍스트 속도', ['느림', '보통', '빠름'][o.textSpeed ?? 1], d => o.textSpeed = clamp((o.textSpeed ?? 1) + d, 0, 2)],
       ['대화창 모양', String(o.skin || 1), d => o.skin = ((o.skin || 1) - 1 + d + 20) % 20 + 1],
       ['동료 포켓몬', o.follower !== false ? '함께 걷기' : '끄기', d => o.follower = !(o.follower !== false)],
-      ['배경 음악', Math.round(Audio2.vol * 10) + '', d => { Audio2.vol = clamp(Math.round(Audio2.vol * 10 + d) / 10, 0, 1); o.bgmVol = Audio2.vol; if (Audio2.bgm) Audio2.bgm.volume = Audio2.vol; }],
+      ['배경 음악', Math.round(Audio2.vol * 10) + '', d => { Audio2.setVol(clamp(Math.round(Audio2.vol * 10 + d) / 10, 0, 1)); o.bgmVol = Audio2.vol; }],
       ['효과음', Math.round(Audio2.seVol * 10) + '', d => { Audio2.seVol = clamp(Math.round(Audio2.seVol * 10 + d) / 10, 0, 1); o.seVol = Audio2.seVol; SE.cursor(); }],
       ['교체 질문', o.battleShift !== false ? '묻기' : '안 묻기', d => o.battleShift = !(o.battleShift !== false)],
       ['전투 메시지', o.autoBattleText ? '자동 넘김' : '버튼 넘김', d => o.autoBattleText = !o.autoBattleText],

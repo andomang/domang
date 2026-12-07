@@ -3,6 +3,14 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.8.0 — 2026-12-08
+
+- 눈 지역: weather 'snow' 맵(FROST·R6)은 getTileset(id, snow) 로 타일셋·오토타일·장식·나무 그림의 초록 픽셀을 snowRecolor(밝기별 청록→눈빛 단계 색)로 칠해 그림. 픽셀 읽기가 막히면 원래 색
+- 동굴: makeCaveTemplate(rows, 'rock'|'ice') 가 ASCII 지도를 Caves 타일셋(22) 실내 템플릿으로 만듦 ('#' 벽 9칸 세트, ',' 밝은 바닥/빙판, '~' 물 오토타일, 'c'/'r'/'p'/'o' 장식, 'X' 출구). landmarks.js 에서 CAVE_R5 바위굴·CAVE_R6 얼음굴을 INTERIORS/INTERIOR_DEFS 로 등록
+- 동굴 입구: STAMPS.cave (ts: 22) — 다른 타일셋 조각은 m.xtiles 로 그리고 문 칸 말고는 막음
+- 동굴 안(def.cave)은 terrain 과 상관없이 5% 조우. 탈출 로프는 동굴에서 exitInterior
+- 소리 끄기: Audio2.setVol 이 볼륨과 함께 muted 를 걸고(모바일은 volume 무시), 저장 파일의 옵션이 기기에 저장된 최신 옵션을 덮어쓰지 않게 합침
+
 ## 1.7.0 — 2026-12-08
 
 - 크레딧: README 와 엔딩 크레딧에 나무 그림 출처(InmortalKaktus, Pokemon Tree Tile Tones) 표기

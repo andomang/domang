@@ -171,10 +171,13 @@ const Audio2 = {
     this.bgmName = name;
     if (!this.unlocked) { this.pendingBGM = name; return; }
     const a = new Audio(assetURL('Audio/BGM/' + name + '.ogg'));
-    a.loop = true; a.volume = this.vol;
+    a.loop = true; a.volume = this.vol; a.muted = this.vol <= 0;
     a.play().catch(() => { });
     this.bgm = a;
   },
+  // 음량 바꾸기 (설정 창 공용). 0이면 음소거(muted)도 같이 켬
+  //   아이폰 등 일부 휴대폰 브라우저는 volume 값을 무시해서, 0으로 해도 소리가 그대로 났음 (테스터 제보). muted 는 지켜 줌
+  setVol(v) { this.vol = v; for (const a of [this.bgm, this.me]) if (a) { a.volume = v; a.muted = v <= 0; } },   // me: 재생 중인 효과 음악도
   stopBGM() {
     if (this.bgm) { this.bgm.pause(); this.bgm = null; }
     this.bgmName = null;
@@ -191,7 +194,7 @@ const Audio2 = {
     step();
   },
   se(name, vol = 1, folder = 'SE') {
-    if (!this.unlocked) return null;
+    if (!this.unlocked || this.seVol <= 0) return null;   // 효과음 0 이면 아예 재생하지 않음
     const a = new Audio(assetURL('Audio/' + folder + '/' + name + (name.includes('.') ? '' : '.ogg')));
     a.volume = Math.min(1, this.seVol * vol);
     a.play().catch(() => { });
@@ -208,7 +211,7 @@ const Audio2 = {
       const bg = this.bgm;
       if (bg) bg.pause();
       const a = new Audio(assetURL('Audio/ME/' + name + '.ogg'));
-      a.volume = this.vol;
+      a.volume = this.vol; a.muted = this.vol <= 0; this.me = a;
       let done = false;
       const fin = () => { if (done) return; done = true; if (bg && this.bgm === bg) bg.play().catch(() => { }); res(); };
       a.onended = fin; a.onerror = fin;

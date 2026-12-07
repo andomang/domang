@@ -40,9 +40,12 @@ const SaveSys = {
     const p = JSON.parse(localStorage.getItem(this.KEY));
     p.party = p.party.map(Mon.fromJSON);
     p.boxes = p.boxes.map(b => b.map(Mon.fromJSON));
-    p.options = { ...loadOptions(), ...(p.options || {}) };
+    // 설정(음량 등)은 기록 파일보다 이 기기에 마지막으로 바꾼 값을 우선 (예전엔 기록 파일의 옛 음량이 덮어써서
+    //   음량을 0으로 해도 '이어서 하기'나 새로고침 뒤 소리가 다시 났음 — 테스터 제보). 이 기기 설정이 없으면 기록 파일 값
+    let stored = null; try { stored = JSON.parse(localStorage.getItem('astera_opts') || 'null'); } catch (e) { }
+    p.options = stored ? { ...(p.options || {}), ...stored } : { ...loadOptions(), ...(p.options || {}) };
     Player = Object.assign(newPlayer(), p);
-    if (Player.options.bgmVol !== undefined) Audio2.vol = Player.options.bgmVol;
+    if (Player.options.bgmVol !== undefined) Audio2.setVol(Player.options.bgmVol);
     if (Player.options.seVol !== undefined) Audio2.seVol = Player.options.seVol;
   }
 };
@@ -371,8 +374,8 @@ class World {
     // 배회 전설
     if (this.def.outdoor && this.map.terrain(p.x, p.y) === 2 && typeof roamCheck === 'function' && roamCheck(this)) return;
     // 야생 포켓몬
-    if (this.def.encounters && this.map.terrain(p.x, p.y) === 2 && Player.party.some(m => !m.fainted)) {
-      if (chance(0.09)) {
+    if (this.def.encounters && (this.map.terrain(p.x, p.y) === 2 || this.def.cave) && Player.party.some(m => !m.fainted)) {
+      if (chance(this.def.cave ? 0.05 : 0.09)) {
         const e = this.def.encounters;
         let sp;
         let special = false;
@@ -1138,7 +1141,7 @@ async function boot() {
   };
   addEventListener('resize', fit); fit();
   Player.options = loadOptions();
-  if (Player.options.bgmVol !== undefined) Audio2.vol = Player.options.bgmVol;
+  if (Player.options.bgmVol !== undefined) Audio2.setVol(Player.options.bgmVol);
   if (Player.options.seVol !== undefined) Audio2.seVol = Player.options.seVol;
   Game.fadeA = 1;
   requestAnimationFrame(t => Game.frame(t));

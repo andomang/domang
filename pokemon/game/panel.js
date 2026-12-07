@@ -144,7 +144,7 @@ const Panel = {
     this.el.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
     this.el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => { this.capturing = b.dataset.key; this.render(); b.blur(); document.activeElement && document.activeElement.blur(); }));
     on('p-keyreset', 'click', () => { Input.map = { ...DEFAULT_KEYMAP }; Settings.save(); this.render(); });
-    on('p-bgm', 'input', e => { Audio2.vol = e.target.value / 10; if (Audio2.bgm) Audio2.bgm.volume = Audio2.vol; Player.options.bgmVol = Audio2.vol; SaveSys.saveOptions(); });
+    on('p-bgm', 'input', e => { Audio2.setVol(e.target.value / 10); Player.options.bgmVol = Audio2.vol; SaveSys.saveOptions(); });
     on('p-se', 'input', e => { Audio2.seVol = e.target.value / 10; Player.options.seVol = Audio2.seVol; SaveSys.saveOptions(); });
     on('p-ts', 'change', e => { Player.options.textSpeed = +e.target.value; SaveSys.saveOptions(); });
     on('p-auto', 'change', e => { Player.options.autoBattleText = e.target.checked; SaveSys.saveOptions(); });

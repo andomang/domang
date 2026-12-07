@@ -30,9 +30,10 @@ function autotilePattern(same) {
 }
 
 class Tileset {
-  constructor(id) {
+  constructor(id, snow) {
     const t = window.TILESETS[id];
     this.id = id;
+    this.snow = !!snow;   // 눈 지역: 타일셋 그림의 초록(풀·나무)을 눈 색으로 바꿔 그림 (snowRecolor)
     this.img = 'Graphics/Tilesets/' + t.img + '.png';
     this.autos = t.auto.map(n => n ? 'Graphics/Autotiles/' + n + '.png' : null);
     this.pass = t.pass; this.prio = t.prio; this.tt = t.tt;
@@ -42,7 +43,7 @@ class Tileset {
     if (id <= 0) return;
     if (id < 384) {
       const p = this.autos[Math.floor(id / 48) - 1];
-      const im = p && img(p);
+      const im = p && (this.snow ? this.snowAuto(p) : img(p));
       if (!im) return;
       if (im.height === 32) { // 1칸짜리 애니메이션 오토타일 (꽃 등)
         const n = Math.max(1, Math.floor(im.width / 32));
@@ -63,18 +64,29 @@ class Tileset {
       ctx.drawImage(ch[k], (t % 8) * 32, sy - k * TS_CHUNK, 32, 32, x, y, 32, 32);
     }
   }
+  // 눈 지역 오토타일(꽃 바탕 풀 등)도 한 번 칠해 둔 캔버스로 (불러오기 전이면 null)
+  snowAuto(p) {
+    const c = (this.snowAutos || (this.snowAutos = {}))[p];
+    if (c) return c;
+    const im = img(p);
+    if (!im) return null;
+    const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    cv.getContext('2d').drawImage(im, 0, 0);
+    return (this.snowAutos[p] = snowRecolor(cv));
+  }
   // 세로로 아주 긴 타일셋(실내 Indoor.png 는 38600px)을 4096px 조각 캔버스로 나눠 둠
   //   휴대폰 GPU 는 보통 한 변 8192~16384px 까지만 올릴 수 있어서, 그보다 큰 그림은 타일 하나 그릴 때마다
   //   느린 길로 빠짐 → 모바일에서 집 안에 들어가면 렉이 걸리던 원인. 한 번 나눠 두면 매 프레임은 빠름
   makeChunks() {
     const im = img(this.img);
     if (!im) return null;
-    if (im.height <= TS_CHUNK) return (this.chunks = [im]);
+    if (im.height <= TS_CHUNK && !this.snow) return (this.chunks = [im]);
     const out = [];
     for (let y = 0; y < im.height; y += TS_CHUNK) {
       const h = Math.min(TS_CHUNK, im.height - y);
       const c = document.createElement('canvas'); c.width = im.width; c.height = h;
       c.getContext('2d').drawImage(im, 0, y, im.width, h, 0, 0, im.width, h);
+      if (this.snow) snowRecolor(c);
       out.push(c);
     }
     return (this.chunks = out);
@@ -82,7 +94,37 @@ class Tileset {
 }
 const TS_CHUNK = 4096;   // 32 의 배수라 타일 하나가 두 조각에 걸치지 않음
 const TILESET_CACHE = {};
-function getTileset(id) { return TILESET_CACHE[id] || (TILESET_CACHE[id] = new Tileset(id)); }
+function getTileset(id, snow) { const k = snow ? id + 's' : id; return TILESET_CACHE[k] || (TILESET_CACHE[k] = new Tileset(id, snow)); }
+
+// 눈 지역 색 바꾸기: 초록 계열 픽셀(풀·풀숲·나무 잎)만 밝기에 따라 '짙은 청록 → 눈빛 흰색' 단계 색으로 바꿈
+//   어두운 잎 그늘은 상록수 색으로 남고 밝은 부분은 눈이 덮인 것처럼 보임. 건물·물·길(초록 아님)은 그대로
+//   (에셋에 눈 덮인 풀·나무 타일이 따로 없어서 원래 타일셋을 칠해 씀. 캔버스를 그 자리에서 바꿈)
+const SNOW_STOPS = [[0, 28, 58, 62], [0.42, 70, 112, 118], [0.62, 176, 200, 212], [0.8, 236, 244, 252], [1, 250, 253, 255]];
+function snowRecolor(c) {
+  const g = c.getContext('2d');
+  let d;
+  try { d = g.getImageData(0, 0, c.width, c.height); } catch (e) { return c; }   // 픽셀 읽기가 막힌 환경(file:// 등)은 원래 색 그대로
+  const a = d.data;
+  for (let i = 0; i < a.length; i += 4) {
+    const r = a[i], gr = a[i + 1], b = a[i + 2];
+    if (!a[i + 3] || !(gr > r + 6 && gr >= b - 4)) continue;   // 투명·초록 아닌 픽셀은 그대로
+    const l = Math.min(1, (0.3 * r + 0.55 * gr + 0.15 * b) / 255);
+    let k = 1; while (k < SNOW_STOPS.length - 1 && l > SNOW_STOPS[k][0]) k++;
+    const A = SNOW_STOPS[k - 1], B = SNOW_STOPS[k], t = (l - A[0]) / (B[0] - A[0]);
+    a[i] = A[1] + (B[1] - A[1]) * t; a[i + 1] = A[2] + (B[2] - A[2]) * t; a[i + 2] = A[3] + (B[3] - A[3]) * t;
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+// 눈 지역 나무 그림: trees.png 를 한 번 칠해 둔 캔버스 (불러오기 전이면 null)
+let TREE_SNOW = null;
+function snowTreeImg() {
+  if (TREE_SNOW) return TREE_SNOW;
+  if (!TREE_IMG || !TREE_IMG.complete || !TREE_IMG.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = TREE_IMG.naturalWidth; c.height = TREE_IMG.naturalHeight;
+  c.getContext('2d').drawImage(TREE_IMG, 0, 0);
+  return (TREE_SNOW = snowRecolor(c));
+}
 
 // 타일 번호 헬퍼: 타일셋 이미지의 (행, 열)
 const T = (r, c) => 384 + r * 8 + c;
@@ -91,15 +133,16 @@ const T = (r, c) => 384 + r * 8 + c;
 const TREE_IMG = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'game/art/trees.png' }) : null;
 // 지역별 나무 색: 맵 하나엔 한 가지 색만 (섞으면 어색함 — 테스터 지적)
 //   여기 있는 지역은 테두리 숲까지 전부 그 색 나무 그림으로, 없는 지역(초록)은 테두리는 타일 나무 + 원래 나무와 비슷한 밝은 초록
-//   값: trees.png 열 (1 청록, 2 노랑, 3 주황, 4 빨강)
-const TREE_PALETTE = { EMBER: 3, MAGMA: 4, R9: 4, DUNE: 2, R7: 2, FROST: 1, R6: 1, ORIGIN: 1, RIFT_TIME: 2, PORTAL_PAST: 2 };
+//   값: trees.png 열 (0 초록, 1 청록, 2 노랑, 3 주황, 4 빨강). 눈 지역(FROST·R6)은 초록을 눈 덮인 색으로 칠해 씀(snowTreeImg)
+const TREE_PALETTE = { EMBER: 3, MAGMA: 4, R9: 4, DUNE: 2, R7: 2, FROST: 0, R6: 0, ORIGIN: 1, RIFT_TIME: 2, PORTAL_PAST: 2 };
 
 class TileMap {
-  constructor(w, h, tsId, layers) {
-    this.w = w; this.h = h; this.ts = getTileset(tsId);
+  constructor(w, h, tsId, layers, snow) {
+    this.w = w; this.h = h; this.ts = getTileset(tsId, snow); this.snow = !!snow;
     this.layers = layers || [0, 1, 2].map(() => new Array(w * h).fill(0));
     // 타일 설정과 상관없이 막아야 하는 칸 (예: 좁은 나무 윗부분은 타일셋상 '통과 가능'이라 직접 막음)
     this.solid = new Set();
+    this.xtiles = [];  // 다른 타일셋에서 가져온 칸 {x, y, ts, id} (동굴 입구 등)
     this.props = [];   // 홀로 선 나무 {x, y, c, r}: 칸에는 아랫부분, 윗칸에는 꼭대기 16px 를 캐릭터 위에 그림
   }
   get(x, y, z) { return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? 0 : this.layers[z][x + y * this.w]; }
@@ -142,8 +185,14 @@ class TileMap {
         }
       }
     }
+    for (const t of this.xtiles) {
+      if (t.x < x0 - 1 || t.x > x1 || t.y < y0 - 1 || t.y > y1) continue;
+      const xs = getTileset(t.ts);
+      if ((part === 'below') !== !(xs.prio[t.id] > 0)) continue;
+      xs.drawTile(ctx, t.id, t.x * TILE - camX, t.y * TILE - camY, anim);
+    }
     // 홀로 선 나무: 아래 32px 는 캐릭터 밑(그 칸), 꼭대기 16px 는 캐릭터 위(윗칸 — 나무 뒤에 선 사람을 가림)
-    const tim = this.props.length && TREE_IMG && TREE_IMG.complete && TREE_IMG.naturalWidth ? TREE_IMG : null;
+    const tim = !this.props.length ? null : this.snow ? snowTreeImg() : (TREE_IMG && TREE_IMG.complete && TREE_IMG.naturalWidth ? TREE_IMG : null);
     if (tim) for (const p of this.props) {
       if (p.x < x0 - 1 || p.x > x1 || p.y < y0 - 1 || p.y > y1 + 1) continue;
       const sx = p.c * 32, sy = p.r * 48, dx = p.x * TILE - camX, dy = p.y * TILE - camY;
@@ -169,6 +218,7 @@ const STAMPS = {
   tree: { r: 55, c: 0, w: 3, h: 3 },
   tree2: { r: 52, c: 4, w: 2, h: 3 },
   fountain: { r: 180, c: 5, w: 3, h: 2 },
+  cave: { r: 23, c: 5, w: 3, h: 2, door: [1, 1], ts: 22 },   // 동굴 입구 (Caves 타일셋 바위 굴)
 };
 function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 
@@ -200,7 +250,7 @@ function terrainSetTile(r, n, s, w, e, nw, ne, sw, se) {
 function buildOutdoorMap(def) {
   const rows = def.rows;
   const h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const m = new TileMap(w, h, def.tileset || 6);
+  const m = new TileMap(w, h, def.tileset || 6, undefined, def.weather === 'snow');   // 눈 오는 맵은 눈 색 타일셋
   const ch = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? null : (rows[y][x] || '.');
   const isC = (c, set) => c !== null && set.includes(c);
   const edgeSame = (x, y, set) => { const c = ch(x, y); return c === null ? true : set.includes(c); };
@@ -328,6 +378,13 @@ function buildOutdoorMap(def) {
   // 스탬프 배치
   for (const st of def.stamps || []) {
     const s = STAMPS[st[0]]; const ox = st[1], oy = st[2];
+    if (s.ts) {   // 다른 타일셋 조각(동굴 입구 등): 따로 그리고, 문 칸 말고는 막음
+      for (let dy = 0; dy < s.h; dy++) for (let dx = 0; dx < s.w; dx++) {
+        m.xtiles.push({ x: ox + dx, y: oy + dy, ts: s.ts, id: T(s.r + dy, s.c + dx) });
+        if (!(s.door && dx === s.door[0] && dy === s.door[1])) m.solid.add(ox + dx + (oy + dy) * w);
+      }
+      continue;
+    }
     for (let dy = 0; dy < s.h; dy++) for (let dx = 0; dx < s.w; dx++) {
       const id = T(s.r + dy, s.c + dx);
       const z = m.get(ox + dx, oy + dy, 1) ? 2 : 1;
@@ -336,6 +393,58 @@ function buildOutdoorMap(def) {
   }
   m.props.sort((p, q) => p.y - q.y);   // 뒤(위쪽) 나무부터 그려 앞 나무가 덮게
   return m;
+}
+
+// ------------------------------------------------------------
+// 동굴 맵 빌더: ASCII 레이아웃 → Caves 타일셋(22) 실내 템플릿 {ts, w, h, data, exit}
+//   만든 결과를 window.INTERIORS 에 넣으면 집·체육관처럼 buildInteriorMap 으로 불러짐 (통행은 타일셋 설정 그대로)
+//   '#' 암벽  '.' 바닥  ',' 밝은 바닥(얼음 동굴은 빙판)  '~' 물  'c' 수정  'r' 바위  'p' 자갈(지나감)  'o' 큰 바위
+//   'X' 출구(맨 아랫줄, 밟으면 밖으로)
+// ------------------------------------------------------------
+const CAVE_THEMES = {
+  // 갈색 바위 동굴: 암벽 24~26행 0~2열 9칸 세트, 밝은 바닥 27~29행 1~3열, 물 = 오토타일 2(Land2)
+  rock: { wall: [24, 0], patch: [27, 1], floor: [[24, 3], [24, 4], [25, 3], [26, 3]], water: 2,
+    c: [[11, 0]], r: [[11, 3]], p: [[11, 2]], o: [[27, 6], [27, 7], [28, 6], [28, 7]] },
+  // 얼음 동굴: 암벽 97~99행 0~2열, 빙판 87~89행 3~5열, 물 = 오토타일 3(Cavewater)
+  //   'c' 는 2칸 높이 얼음 수정(99행 6열 + 윗칸 98행 6열), 'o' 는 얼음 바위 1칸
+  ice: { wall: [97, 0], patch: [87, 3], floor: [[92, 3], [92, 4], [93, 3], [93, 4], [88, 6], [88, 7], [89, 6], [89, 7]], water: 3,
+    c: [[99, 6, 98, 6]], r: [[103, 6], [103, 5]], p: [[103, 7]], o: [[101, 7]] },
+};
+function makeCaveTemplate(rows, theme) {
+  const th = CAVE_THEMES[theme] || CAVE_THEMES.rock;
+  const h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const ch = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? '#' : (rows[y][x] || '#');
+  const L = [0, 1, 2].map(() => new Array(w * h).fill(0));
+  const put = (x, y, z, id) => { if (x >= 0 && y >= 0 && x < w && y < h) L[z][x + y * w] = id; };
+  // 9칸 세트 고르기 (위·아래·왼·오른쪽이 같은 종류인지). 1칸 두께는 위 테두리 / 가운데 열로
+  const nine = (r, c, x, y, set) => {
+    const S = (dx, dy) => set.includes(ch(x + dx, y + dy));
+    const n = S(0, -1), s = S(0, 1), we = S(-1, 0), e = S(1, 0);
+    const row = !n ? r : (!s ? r + 2 : r + 1);
+    const col = (!we && !e) ? c + 1 : (!we ? c : (!e ? c + 2 : c + 1));
+    return T(row, col);
+  };
+  let exit = null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = ch(x, y);
+    const f = th.floor[Math.floor(hash2(x * 3 + 7, y * 5 + 1) * th.floor.length)];
+    // 모든 칸에 바닥을 먼저 깔고 벽·빙판·물은 한 층 위에 (테두리 그림의 투명한 귀퉁이가 검게 비지 않게)
+    put(x, y, 0, T(f[0], f[1]));
+    if (k === '#') { put(x, y, 1, nine(th.wall[0], th.wall[1], x, y, '#')); continue; }
+    if (k === ',') put(x, y, 1, nine(th.patch[0], th.patch[1], x, y, ','));
+    else if (k === '~') put(x, y, 1, th.water * 48 + autotilePattern((dx, dy) => ch(x + dx, y + dy) === '~'));
+    else if (k === 'X') exit = [x, y];
+    else if ('crpo'.includes(k)) {
+      const v = th[k][Math.floor(hash2(x, y) * th[k].length)];
+      if (k === 'o' && th.o.length === 4) {   // 2x2 큰 바위: 'o' 는 왼쪽 위 칸
+        th.o.forEach((t, i) => put(x + (i % 2), y + (i >> 1), 1, T(t[0], t[1])));
+      } else {
+        put(x, y, 1, T(v[0], v[1]));
+        if (v.length === 4) put(x, y - 1, 2, T(v[2], v[3]));   // 윗칸에 걸치는 부분 (캐릭터 위에 그림)   // 윗칸에 걸치는 부분 (캐릭터 위에 그림)
+      }
+    }
+  }
+  return { ts: 22, w, h, data: [].concat(L[0], L[1], L[2]), exit };
 }
 
 function buildInteriorMap(key) {

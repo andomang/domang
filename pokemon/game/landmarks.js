@@ -162,3 +162,90 @@ if (INTERIOR_DEFS.GYM7) {
     }
   });
 }
+
+// ── 동굴: 5번도로 바위굴 / 6번도로 얼음굴 ──
+//   * 지도는 makeCaveTemplate(tilemap.js)로 Caves 타일셋 실내 템플릿을 만들어 INTERIORS 에 넣음 → 집처럼 문으로 드나듦
+//   * 입구는 도로의 막힌 곳(숲 아래)에 Caves 타일셋 바위 굴(STAMPS.cave)을 놓고, 맨 아랫줄 'X' 로 나감
+//   * 동굴 안은 바닥 어디서나 야생 포켓몬이 나옴 (def.cave, main.js 조우 판정)
+(function () {
+  const CAVES = [
+    { key: 'CAVE_R5', route: 'R5', at: [2, 2], sign: [5, 3], ground: '.', theme: 'rock', name: '바위굴', bgm: 'HGSS 128 Union Cave', battleBg: 'cave1',
+      signText: '바위굴\n바위산 속으로 이어진 오래된 굴',
+      enc: { min: 32, max: 37, list: [['GOLBAT', 15], ['GEODUDE', 10], ['GRAVELER', 12], ['ROGGENROLA', 10], ['BOLDORE', 10], ['WOOBAT', 10], ['ONIX', 8], ['LAIRON', 7], ['DRILBUR', 6], ['DUGTRIO', 5], ['NOSEPASS', 5], ['GLIMMET', 4], ['SABLEYE', 4], ['CARBINK', 3]] },
+      rows: [
+        '##########################',
+        '##########################',
+        '###....####........#######',
+        '##..p....##..r.......#####',
+        '##..r.....#.....,,,...####',
+        '##.......##....,,,,,..####',
+        '###.....###.....,,,...####',
+        '####...####...........####',
+        '####...#######....o...####',
+        '###....######.........####',
+        '##.....~~~~...........####',
+        '##....~~~~~~.....##...####',
+        '##.....~~~~.....####..####',
+        '###.............####...###',
+        '####...c........###.....##',
+        '####.................p..##',
+        '###......###.........r..##',
+        '##.......###.....,,.....##',
+        '##..o....##.....,,,,....##',
+        '###......................#',
+        '#############.############',
+        '#############X############'],
+      items: [['RARECANDY', 1, 3, 18], ['EVERSTONE', 1, 23, 14], ['SOFTSAND', 1, 8, 13], ['ESCAPEROPE', 1, 4, 2]],
+      trainers: [
+        { x: 14, y: 7, dir: 'down', sprite: 'HIKER', cls: '등산가', name: '돌산', team: [['BOLDORE', 34], ['ONIX', 35], ['GRAVELER', 35]], before: '굴 속은 내 앞마당이지! 길을 지나가려면 이겨 봐라!', after: '하하, 굴보다 단단한 녀석이군!' },
+        { x: 20, y: 17, dir: 'left', sprite: 'POKEMANIAC', cls: '포켓몬마니아', name: '동굴', team: [['GOLBAT', 35], ['SANDSLASH', 36]], before: '어두운 데서만 사는 포켓몬을 모으는 중이야!', after: '내 수집품이...!' }] },
+    { key: 'CAVE_R6', route: 'R6', at: [9, 20], sign: [8, 21], ground: 'w', theme: 'ice', name: '얼음굴', bgm: 'HGSS 179 Ice Path', battleBg: 'icecave',
+      signText: '얼음굴\n설원 아래로 이어진 얼어붙은 굴\n"거인이 잠든 곳은 더 깊은 곳이다"',
+      enc: { min: 36, max: 41, list: [['GOLBAT', 12], ['PILOSWINE', 10], ['SNEASEL', 10], ['SNORUNT', 10], ['SEALEO', 10], ['VANILLISH', 8], ['CUBCHOO', 8], ['BERGMITE', 8], ['SNOVER', 6], ['CRYOGONAL', 5], ['SNOM', 5], ['DELIBIRD', 4], ['GLALIE', 3], ['FROSLASS', 3]] },
+      rows: [
+        '########################',
+        '########################',
+        '####.....######....#####',
+        '###..c....####..c...####',
+        '###..,,,,..##.......####',
+        '##..,,,,,,.....,,,....##',
+        '##..,,,,,,....,,,,,...##',
+        '##...,,,,....,,,,,,...##',
+        '###.........r.,,,,..c.##',
+        '####...##.........r...##',
+        '####..####.....~~~~...##',
+        '###...####....~~~~~~..##',
+        '##.....##.....~~~~~...##',
+        '##..c.........~~~~...###',
+        '##....,,,,..........####',
+        '###..,,,,,,....p.....###',
+        '###...,,,,......##....##',
+        '##..r..........####...##',
+        '##........o....###....##',
+        '###.........p.........##',
+        '###########.############',
+        '###########X############'],
+      items: [['ICYROCK', 1, 18, 4], ['DUSKSTONE', 1, 2, 17], ['ULTRABALL', 3, 21, 18], ['RARECANDY', 1, 17, 2]],
+      trainers: [
+        { x: 8, y: 6, dir: 'down', sprite: 'ACETRAINERSNOW_M', cls: '엘리트트레이너', name: '빙하', team: [['BEARTIC', 38], ['GLALIE', 38], ['WALREIN', 39]], before: '빙판 위에서도 중심을 잡을 수 있겠어?', after: '미끄러진 건 나였군...' },
+        { x: 19, y: 13, dir: 'left', sprite: 'PSYCHIC_F', cls: '초능력자', name: '서리', team: [['JYNX', 38], ['FROSLASS', 39]], before: '얼음 속에서 누군가 부르는 목소리가 들려...', after: '목소리가... 멀어졌어.' }] },
+  ];
+  for (const c of CAVES) {
+    const d = MAPS[c.route]; if (!d || d['_cave_' + c.key]) continue;
+    d['_cave_' + c.key] = true;
+    // 입구 3x2 자리와 표지판 자리를 평지로 비우고 굴을 놓음 (문은 아랫줄 가운데)
+    for (let y = 0; y < 2; y++) setRowChars(d.rows, c.at[1] + y, c.at[0], c.ground.repeat(3));
+    setRowChars(d.rows, c.sign[1], c.sign[0], 's');
+    (d.stamps = d.stamps || []).push(['cave', c.at[0], c.at[1], c.key]);
+    (d.signs = d.signs || []).push({ x: c.sign[0], y: c.sign[1], text: c.signText });
+    // 동굴 지도 → 실내 템플릿
+    const tmpl = makeCaveTemplate(c.rows, c.theme);
+    window.INTERIORS['cave_' + c.key] = tmpl;
+    INTERIOR_DEFS[c.key] = {
+      tmpl: 'cave_' + c.key, name: c.name, bgm: c.bgm, battleBg: c.battleBg, cave: true, exit: tmpl.exit,
+      encounters: { ...c.enc, list: c.enc.list.filter(e => SPECIES[e[0]]) },   // 게임 데이터에 없는 포켓몬은 빼고
+      items: c.items.filter(it => ITEMS[it[0]]).map((it, i) => ({ id: c.key + '_i' + i, x: it[2], y: it[3], item: it[0], n: it[1] })),
+      trainers: c.trainers.filter(t => t.team.every(m => SPECIES[m[0]])).map((t, i) => ({ id: c.key + '_t' + i, sight: 4, money: t.team.reduce((a, b) => a + b[1], 0) * 25, ...t }))
+    };
+  }
+})();

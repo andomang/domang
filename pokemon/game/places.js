@@ -217,7 +217,7 @@ function markForceBelow(m) {
   TP.draw = function (ctx, camX, camY, anim, part) {
     _draw.call(this, ctx, camX, camY, anim, part);
     if (!this.extras || !this.extras.length) return;
-    const O = getTileset(6);
+    const O = getTileset(6, this.snow);   // 눈 지역은 장식도 눈 색으로
     for (const e of this.extras) {
       // 못 지나가는 장식의 맨 아랫줄(아래 칸이 바닥)은 캐릭터 밑에 그림 (머리 가림 방지)
       let pr = O.prio[e.id] || 0;

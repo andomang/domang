@@ -192,7 +192,7 @@ if (Server.enabled) {
     // 서버에서 받은 음량/텍스트 옵션을 타이틀 단계에서 바로 반영
     if (!Game.world) {
       Player.options = loadOptions();
-      if (Player.options.bgmVol !== undefined) Audio2.vol = Player.options.bgmVol;
+      if (Player.options.bgmVol !== undefined) Audio2.setVol(Player.options.bgmVol);
       if (Player.options.seVol !== undefined) Audio2.seVol = Player.options.seVol;
     }
     Panel.render && Panel.render();
