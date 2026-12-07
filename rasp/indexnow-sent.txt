@@ -10,6 +10,7 @@ https://domang.org/notes
 https://domang.org/notes/3d-printed-server-tower
 https://domang.org/notes/account-mail-domang
 https://domang.org/notes/account-settings
+https://domang.org/notes/astera-form-items
 https://domang.org/notes/cloudflare-tunnel-no-port-forwarding
 https://domang.org/notes/drive-mobile-hidden-panel
 https://domang.org/notes/hdd-power-usb-hub

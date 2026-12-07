@@ -605,7 +605,8 @@ class BagScreen extends Win {
     }
     // 필드
     const opts = [];
-    const usable = id === 'ABILITYCAPSULE' || id === 'ABILITYPATCH' || pocketOf(id) === 2 || it.fl.includes('EvolutionStone') || !!it.mv || ['RARECANDY', 'REPEL', 'SUPERREPEL', 'MAXREPEL', 'ESCAPEROPE', 'LINKINGCORD'].includes(id) || /TERASHARD$/.test(id);
+    // FORM_FIELD(forms.js): 유전자쐐기·네크로플러스·그라시데아꽃 등 변신 도구도 '사용한다' (예전엔 빠져 있어 쓸 수 없었음)
+    const usable = !!FORM_FIELD[id] || id === 'ABILITYCAPSULE' || id === 'ABILITYPATCH' || pocketOf(id) === 2 || it.fl.includes('EvolutionStone') || !!it.mv || ['RARECANDY', 'REPEL', 'SUPERREPEL', 'MAXREPEL', 'ESCAPEROPE', 'LINKINGCORD'].includes(id) || /TERASHARD$/.test(id);
     if (usable) opts.push('사용한다');
     if (pocketOf(id) !== 8) opts.push('버린다');
     opts.push('그만둔다');
