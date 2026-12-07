@@ -692,7 +692,7 @@ app.MapGet("/api/astera/admin/players", (HttpContext ctx, DbService db) =>
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
     var rows = Dapper.SqlMapper.Query(conn, @"
-        SELECT a.userid, COALESCE(m.nickname, '') AS nick, a.updated_at,
+        SELECT a.userid, COALESCE(m.nickname, '') AS nick, " + EpochMs("a.updated_at") + @" AS updated_ms,
                a.data->>'name' AS pname, (a.data->'badges')::text AS badges, a.data->>'money' AS money,
                a.data->>'playTime' AS playtime, a.data->>'map' AS map, (a.data->'party')::text AS party,
                (SELECT count(*) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(a.data->'caught') = 'object' THEN a.data->'caught' ELSE '{}'::jsonb END)) AS caught,
@@ -704,7 +704,7 @@ app.MapGet("/api/astera/admin/players", (HttpContext ctx, DbService db) =>
         ORDER BY a.updated_at DESC");
     var list = rows.Select(r => new
     {
-        userId = (string)r.userid, nick = (string)r.nick, updatedAt = (DateTime)r.updated_at,
+        userId = (string)r.userid, nick = (string)r.nick, updatedAt = (long)r.updated_ms,
         name = (string?)r.pname, money = (string?)r.money, playTime = (string?)r.playtime, map = (string?)r.map,
         caught = (long)r.caught, boxed = (long)r.boxed,
         badges = JsonOr((string?)r.badges, "[]"), party = JsonOr((string?)r.party, "[]"), flags = JsonOr((string?)r.flags, "{}")
@@ -759,6 +759,10 @@ app.MapPost("/api/astera/admin/save/{target}", async (string target, HttpContext
     Console.WriteLine($"[Pokemon] 관리자 {uid} 가 {t} 의 기록을 수정");
     return Results.Json(new { ok = true, savedAt = now });
 });
+
+// 시간 없는(timestamp) 열을 브라우저용 밀리초(절대 시각)로: NOW() 로 저장한 값은 DB 세션 시간대의 벽시계라
+//   그대로 보내면 브라우저가 한국 시각으로 착각해 관리자 화면의 '마지막 저장'·건의 시각이 몇 시간씩 어긋났음
+static string EpochMs(string col) => $"(EXTRACT(EPOCH FROM {col} AT TIME ZONE current_setting('TimeZone')) * 1000)::bigint";
 
 // 받을 수 있는 소포 조건: 켜져 있음 + 기간 안(비어 있으면 제한 없음) + 대상(비어 있으면 전원, 아니면 쉼표로 나눈 아이디 목록) + 아직 안 받음
 const string parcelAvailableSql = @"
@@ -939,8 +943,8 @@ app.MapGet("/api/astera/admin/bugs", (HttpContext ctx, DbService db) =>
     if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
-    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, created_at FROM astera_bugs ORDER BY id");
-    return Results.Json(rows.Select(r => new { id = (int)r.id, userId = (string?)r.userid, message = (string)r.message, place = (string)r.place, agent = (string)r.agent, createdAt = (DateTime)r.created_at }));
+    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, " + EpochMs("created_at") + " AS created_ms FROM astera_bugs ORDER BY id");
+    return Results.Json(rows.Select(r => new { id = (int)r.id, userId = (string?)r.userid, message = (string)r.message, place = (string)r.place, agent = (string)r.agent, createdAt = (long)r.created_ms }));
 });
 // 관리자: 확인 = 완전히 지움 (보관하지 않음)
 app.MapDelete("/api/astera/admin/bugs/{id:int}", (int id, HttpContext ctx, DbService db) =>
