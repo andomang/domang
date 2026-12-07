@@ -25,6 +25,10 @@ public class SettingsModel : PageModel
     public string UserName { get; set; } = "";
     public string UserNick { get; set; } = "";
     public string UserEmail { get; set; } = "";
+    /// <summary>연결된 소셜 로그인 (kakao, naver)</summary>
+    public List<string> Social { get; set; } = new();
+    /// <summary>카카오·네이버 연결 결과 문구 (?social=linked 등)</summary>
+    public string SocialMsg { get; set; }
     public bool IsDark { get; set; }
     public string CurrentLang { get; set; } = "ko";
     public int TotalSearches { get; set; }
@@ -79,6 +83,19 @@ public class SettingsModel : PageModel
             UserName = ((string)(user.name ?? "")).Trim();
             UserNick = ((string)(user.nickname ?? "")).Trim();
             UserEmail = ((string)(user.email ?? "")).Trim();
+        }
+        Social = SocialLogin.Linked(_db, uid);
+        SocialMsg = Request.Query["social"].ToString() switch
+        {
+            "linked" => "연결했습니다. 다음부터 그 버튼으로 로그인할 수 있습니다.",
+            "taken" => "그 계정은 이미 다른 domang 계정에 연결되어 있습니다.",
+            "already" => "이미 같은 서비스의 다른 계정이 연결되어 있습니다. 먼저 해제해 주세요.",
+            "cancel" => "연결을 취소했습니다.",
+            "fail" => "연결 정보를 받아 오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => null,
+        };
+        if (user != null)
+        {
             IsDark = user.darkmode is bool b ? b : false;
             CurrentLang = ((string)(user.language ?? "ko")).Trim();
         }

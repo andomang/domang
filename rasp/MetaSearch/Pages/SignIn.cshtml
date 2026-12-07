@@ -32,6 +32,8 @@
         .me .row { display: flex; gap: 8px; flex-wrap: wrap; }
         .me .ghost { background: transparent; color: var(--ink); border: 1px solid var(--rule); height: 34px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
         .me .ghost:hover { border-color: var(--ink); }
+        /* 카카오·네이버 로그인 실패 문구 */
+        .sign-err { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px; font-size: 14px; }
     </style>
 </head>
 <body>
@@ -61,6 +63,10 @@
             }
             else
             {
+                @if (Model.Error != null)
+                {
+                    <p class="sign-err" role="alert">@Model.Error</p>
+                }
                 <!-- 로그인·회원가입·계정 찾기 (auth.js가 채움) -->
                 <section id="auth"><noscript>로그인하려면 자바스크립트를 켜 주세요.</noscript></section>
             }
@@ -72,7 +78,7 @@
         // 로그인·가입 후 돌아갈 주소 (서버에서 같은 사이트 경로만 허용해 넘겨줌)
         var back = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ReturnUrl));
         var box = document.getElementById('auth');
-        if (box) DomangAuth.mount(box, { view: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.View)), onDone: function () { location.href = back; } });
+        if (box) DomangAuth.mount(box, { back: back, view: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.View)), onDone: function () { location.href = back; } });
         var lo = document.getElementById('logout');
         if (lo) lo.addEventListener('click', function () {
             fetch('/api/astera/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); });

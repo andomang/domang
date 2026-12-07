@@ -1983,6 +1983,8 @@ app.MapGet("/api/dashboard", (HttpContext ctx, DbService db) =>
 
 // Cloud Drive API (/api/drive/*) — DriveApi.cs 로 분리 (드라이브 저장소에 따로 올리기 위해)
 app.MapDriveApi();
+// 카카오·네이버 로그인 (/auth/kakao, /auth/naver) — SocialLogin.cs
+app.MapSocialLogin();
 // 예전 아스테라 관리 주소 → 통합 관리자 페이지
 app.MapGet("/pokeadmin", () => Results.Redirect("/admin#poke"));
 

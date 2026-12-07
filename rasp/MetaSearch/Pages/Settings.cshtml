@@ -140,6 +140,32 @@
             }
         </div>
 
+        <!-- 연결된 로그인: 카카오·네이버 (연결하면 다음부터 그 버튼으로 로그인) -->
+        <div class="bg-white dark:bg-slate-800 border dark:border-slate-700 rounded-2xl p-6 mb-4">
+            <p class="font-bold dark:text-white mb-1">연결된 로그인</p>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">카카오·네이버 계정을 연결하면 아이디·비밀번호 없이 그 버튼으로 로그인할 수 있습니다.</p>
+            @if (Model.SocialMsg != null)
+            {
+                <p class="text-sm mb-3 dark:text-slate-200" role="status">@Model.SocialMsg</p>
+            }
+            <p class="text-sm text-red-500 mb-3" id="socialErr" role="alert"></p>
+            @foreach (var (key, label) in new[] { ("kakao", "카카오"), ("naver", "네이버") })
+            {
+                bool on = Model.Social.Contains(key);
+                <div class="flex items-center justify-between py-2 border-b dark:border-slate-700 last:border-0 text-sm">
+                    <span class="dark:text-slate-300">@label <span class="text-gray-400 dark:text-slate-500 ml-2">@(on ? "연결됨" : "연결 안 됨")</span></span>
+                    @if (on)
+                    {
+                        <button type="button" onclick="unlinkSocial('@key')" class="px-4 py-1.5 border dark:border-slate-600 rounded-xl text-xs font-bold dark:text-slate-200 hover:border-red-400 cursor-pointer">해제</button>
+                    }
+                    else
+                    {
+                        <a href="/auth/@key?link=1" class="px-4 py-1.5 border dark:border-slate-600 rounded-xl text-xs font-bold dark:text-slate-200 hover:border-blue-400">연결</a>
+                    }
+                </div>
+            }
+        </div>
+
         <!-- 회원 탈퇴 -->
         <div class="bg-white dark:bg-slate-800 border dark:border-slate-700 rounded-2xl p-6">
             <p class="font-bold text-red-500 mb-2">@Model.Lang.Get("set.withdraw")</p>
@@ -321,6 +347,13 @@
     }
 
     // 회원 탈퇴
+    // 카카오·네이버 연결 해제 (소셜로 만든 계정의 마지막 연결은 서버가 거절)
+    function unlinkSocial(provider) {
+        fetch('/api/account/social/unlink', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: provider }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d.ok) location.href = '/Settings'; else document.getElementById('socialErr').textContent = d.error || '해제하지 못했습니다.'; })
+            .catch(function () { document.getElementById('socialErr').textContent = '서버에 연결하지 못했습니다.'; });
+    }
     function openWithdrawModal() { document.getElementById('withdrawModal').classList.remove('hidden'); }
     function closeWithdrawModal() { document.getElementById('withdrawModal').classList.add('hidden'); }
     function doWithdraw() {

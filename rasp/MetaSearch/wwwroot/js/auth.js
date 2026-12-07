@@ -32,6 +32,14 @@
     var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     var NOTE = '<p class="da-note"><strong>domang 통합 계정</strong> 하나로 모든 서비스를 이용할 수 있습니다.</p>';
 
+    // 카카오·네이버로 시작하기 (주소는 build 에서 돌아올 곳을 붙여 채움). 처음이면 domang 계정이 바로 만들어짐
+    var SOCIAL =
+        '<div class="da-or"><span>또는</span></div>' +
+        '<div class="da-social">' +
+        '<a class="kakao" data-social="kakao" href="/auth/kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.75 3.5 2.5 6.86 2.5 11c0 2.66 1.76 5 4.4 6.33l-.9 3.3c-.08.3.26.53.52.36l3.94-2.6c.5.06 1.01.1 1.54.1 5.25 0 9.5-3.36 9.5-7.5S17.25 3.5 12 3.5z"/></svg>카카오로 시작하기</a>' +
+        '<a class="naver" data-social="naver" href="/auth/naver"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.6 12.7 8.1 2H2v20h6.4V11.3L15.9 22H22V2h-6.4z"/></svg>네이버로 시작하기</a>' +
+        '</div>';
+
     var VIEWS = {
         login:
             '<form data-form="login" novalidate>' +
@@ -39,7 +47,7 @@
             '<label>비밀번호<input name="pw" type="password" autocomplete="current-password" required></label>' +
             '<p class="da-err" data-err></p>' +
             '<button class="da-btn" type="submit">로그인</button>' +
-            '</form>' +
+            '</form>' + SOCIAL +
             '<div class="da-links"><button type="button" data-go="find">아이디·비밀번호 찾기</button><button type="button" data-go="register">처음이신가요? 회원가입</button></div>',
         register:
             '<form data-form="register" novalidate>' +
@@ -53,7 +61,7 @@
             '<span class="hint" data-hint="email"></span>' +
             '<p class="da-err" data-err></p>' +
             '<button class="da-btn" type="submit">가입하기</button>' +
-            '</form>' +
+            '</form>' + SOCIAL +
             '<div class="da-links"><button type="button" data-go="login">이미 계정이 있어요</button></div>',
         find:
             '<div class="da-tabs" role="tablist"><button type="button" role="tab" data-find="id" aria-selected="true">아이디 찾기</button><button type="button" role="tab" data-find="pw" aria-selected="false">비밀번호 찾기</button></div>' +
@@ -84,6 +92,11 @@
         function show(view) {
             title.textContent = TITLES[view];
             body.innerHTML = VIEWS[view];
+            // 소셜 로그인 뒤 돌아올 곳: 지정한 곳(opts.back) 또는 지금 보던 페이지
+            var back = opts.back || (location.pathname + location.search);
+            Array.prototype.forEach.call(body.querySelectorAll('[data-social]'), function (a) {
+                a.href = '/auth/' + a.getAttribute('data-social') + '?returnUrl=' + encodeURIComponent(back);
+            });
             var f = body.querySelector('form');
             (view === 'login' ? loginForm : view === 'register' ? registerForm : findForm)(f);
             // 화면에 보이는 첫 입력칸에 커서

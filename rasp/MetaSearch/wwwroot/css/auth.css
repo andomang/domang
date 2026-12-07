@@ -67,3 +67,16 @@
 
 /* 창 대신 페이지 안에 바로 넣을 때 (/signin, /drive) */
 .da-inline { border: 1px solid var(--rule, #e7e5e0); border-radius: 14px; background: var(--paper, #fff); }
+
+/* ── 카카오·네이버로 시작하기 (각 서비스의 공식 버튼 색) ── */
+.da-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; font-size: 12.5px; color: var(--ink-3, #6b7079); }
+.da-or::before, .da-or::after { content: ""; flex: 1; height: 1px; background: var(--rule, #e7e5e0); }
+.da-social { display: grid; gap: 8px; }
+.da-social a { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 10px;
+    font-size: 15px; font-weight: 700; text-decoration: none; }
+.da-social svg { width: 18px; height: 18px; }
+.da-social .kakao { background: #FEE500; color: rgba(0, 0, 0, .85); }
+.da-social .naver { background: #03C75A; color: #fff; }
+.da-social .naver svg { width: 14px; height: 14px; }
+.da-social a:hover { filter: brightness(.96); }
+.da-social a:focus-visible { outline: 2px solid var(--ink, #15161a); outline-offset: 2px; }

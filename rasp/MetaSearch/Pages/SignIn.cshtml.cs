@@ -16,8 +16,19 @@ public class SignInModel : PageModel
     // 처음 보여 줄 화면: login(기본) / register / find  → /signin?view=register 로 회원가입부터 열 수 있음
     public string View { get; private set; } = "login";
 
-    public void OnGet(string? returnUrl, string? view)
+    // 카카오·네이버 로그인이 실패해 돌아왔을 때 보여 줄 문구
+    public string? Error { get; private set; }
+
+    public void OnGet(string? returnUrl, string? view, string? error)
     {
+        Error = error switch
+        {
+            "social_cancel" => "로그인을 취소했습니다.",
+            "social_off" => "이 로그인 방법은 아직 준비 중입니다. 아이디로 로그인해 주세요.",
+            "social_expired" => "로그인 시간이 지났습니다. 다시 시도해 주세요.",
+            "social_fail" => "로그인 정보를 받아 오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => null,
+        };
         if (view == "register" || view == "find") View = view;
         UserId = HttpContext.Session.GetString("UserID");
         UserName = HttpContext.Session.GetString("UserName") ?? UserId ?? "";
