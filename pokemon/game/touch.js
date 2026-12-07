@@ -2,6 +2,10 @@
 // touch.js - 모바일: 가상 컨트롤러(방향패드 + 버튼), 위치 드래그 이동, 확대/축소 방지
 // ============================================================
 'use strict';
+
+// 버튼 진동: 기기가 지원하고 설정에서 끄지 않았을 때만 (설정 → '버튼 진동')
+//   Player 는 let 전역이라 window.Player 로는 안 보임 → typeof 로 확인
+function canBuzz() { return !!navigator.vibrate && !(typeof Player !== 'undefined' && Player.options && Player.options.vibrate === false); }
 const Touch = {
   isMobile: matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
   edit: false,
@@ -52,7 +56,7 @@ const Touch = {
   bindPad() {
     const pad = document.querySelector('#tc-pad .pad'), knob = pad.querySelector('.knob');
     let id = null, cur = null;
-    const setDir = d => { if (d === cur) return; if (cur) this.release(cur); cur = d; if (d) { this.press(d); if (navigator.vibrate) navigator.vibrate(8); } };
+    const setDir = d => { if (d === cur) return; if (cur) this.release(cur); cur = d; if (d) { this.press(d); if (canBuzz()) navigator.vibrate(8); } };
     const move = (x, y) => {
       const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       let dx = x - cx, dy = y - cy; const dist = Math.hypot(dx, dy), max = r.width / 2 - 20;
@@ -73,7 +77,7 @@ const Touch = {
         b.addEventListener('pointerdown', e => { if (this.edit) return; e.preventDefault(); const on = !Input.held.run; Input.held.run = on; b.classList.toggle('on', on); });
         return;
       }
-      b.addEventListener('pointerdown', e => { if (this.edit) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); this.press(k); if (navigator.vibrate) navigator.vibrate(10); });
+      b.addEventListener('pointerdown', e => { if (this.edit) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); this.press(k); if (canBuzz()) navigator.vibrate(10); });
       const up = () => { b.classList.remove('on'); this.release(k); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     });

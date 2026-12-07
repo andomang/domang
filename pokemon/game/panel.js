@@ -110,7 +110,8 @@ const Panel = {
       '<label>텍스트 속도 <select id="p-ts">' + ['느림', '보통', '빠름'].map((n, i) => '<option value="' + i + '"' + ((o.textSpeed ?? 1) === i ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<label class="chk"><input type="checkbox" id="p-auto"' + (o.autoBattleText ? ' checked' : '') + '> 전투 메시지 자동 넘김</label>' +
       '<label class="chk"><input type="checkbox" id="p-follow"' + (o.follower !== false ? ' checked' : '') + '> 동료 포켓몬 함께 걷기</label>' +
-      '<label class="chk"><input type="checkbox" id="p-dn"' + (o.dayNight !== false ? ' checked' : '') + '> 낮/밤 연출</label></section>');
+      '<label class="chk"><input type="checkbox" id="p-dn"' + (o.dayNight !== false ? ' checked' : '') + '> 낮/밤 연출</label>' +
+      '<label class="chk"><input type="checkbox" id="p-vib"' + (o.vibrate !== false ? ' checked' : '') + '> 버튼 진동 (모바일)</label></section>');
     // 키 설정
     h.push('<section><h3>키 설정 <button id="p-keyreset" class="sm">초기화</button></h3><table class="keys">' + ACTIONS.map(([a, n]) => {
       const codes = Object.keys(Input.map).filter(c => Input.map[c] === a).map(keyLabel).join(', ') || '-';
@@ -147,6 +148,7 @@ const Panel = {
     on('p-auto', 'change', e => { Player.options.autoBattleText = e.target.checked; SaveSys.saveOptions(); });
     on('p-follow', 'change', e => { Player.options.follower = e.target.checked; SaveSys.saveOptions(); if (Game.world) Game.world.setupFollower(true); });
     on('p-dn', 'change', e => { Player.options.dayNight = e.target.checked; SaveSys.saveOptions(); });
+    on('p-vib', 'change', e => { Player.options.vibrate = e.target.checked; SaveSys.saveOptions(); });   // 터치 버튼 햅틱 진동 끄기
     on('p-save', 'click', () => { if (!Game.world || Game.scene !== Game.world) { toast('필드에서만 저장할 수 있습니다'); return; } SaveSys.save(); toast('저장했습니다 (' + (Account.user || '게스트') + ')'); });
     on('p-full', 'click', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); });
     // 패널 클릭 후 게임으로 포커스 돌려주기
