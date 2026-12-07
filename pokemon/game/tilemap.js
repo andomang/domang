@@ -56,13 +56,30 @@ class Tileset {
         ctx.drawImage(im, fx + (s % 6) * 16, Math.floor(s / 6) * 16, 16, 16, x + (i % 2) * 16, y + (i >> 1) * 16, 16, 16);
       }
     } else {
-      const im = img(this.img);
-      if (!im) return;
-      const t = id - 384;
-      ctx.drawImage(im, (t % 8) * 32, Math.floor(t / 8) * 32, 32, 32, x, y, 32, 32);
+      const ch = this.chunks || this.makeChunks();
+      if (!ch) return;
+      const t = id - 384, sy = Math.floor(t / 8) * 32, k = Math.floor(sy / TS_CHUNK);
+      ctx.drawImage(ch[k], (t % 8) * 32, sy - k * TS_CHUNK, 32, 32, x, y, 32, 32);
     }
   }
+  // 세로로 아주 긴 타일셋(실내 Indoor.png 는 38600px)을 4096px 조각 캔버스로 나눠 둠
+  //   휴대폰 GPU 는 보통 한 변 8192~16384px 까지만 올릴 수 있어서, 그보다 큰 그림은 타일 하나 그릴 때마다
+  //   느린 길로 빠짐 → 모바일에서 집 안에 들어가면 렉이 걸리던 원인. 한 번 나눠 두면 매 프레임은 빠름
+  makeChunks() {
+    const im = img(this.img);
+    if (!im) return null;
+    if (im.height <= TS_CHUNK) return (this.chunks = [im]);
+    const out = [];
+    for (let y = 0; y < im.height; y += TS_CHUNK) {
+      const h = Math.min(TS_CHUNK, im.height - y);
+      const c = document.createElement('canvas'); c.width = im.width; c.height = h;
+      c.getContext('2d').drawImage(im, 0, y, im.width, h, 0, 0, im.width, h);
+      out.push(c);
+    }
+    return (this.chunks = out);
+  }
 }
+const TS_CHUNK = 4096;   // 32 의 배수라 타일 하나가 두 조각에 걸치지 않음
 const TILESET_CACHE = {};
 function getTileset(id) { return TILESET_CACHE[id] || (TILESET_CACHE[id] = new Tileset(id)); }
 

@@ -812,15 +812,16 @@ app.MapGet("/api/astera/adminedit", (HttpContext ctx, DbService db) =>
 // ── 이상한 소포 ──
 
 // 내가 받을 수 있는 소포 목록 (배달원에게 말 걸 때 / 포켓몬센터에 들어갈 때)
+//   비회원(테스터)도 '전원' 대상 소포는 목록을 받음. 받은 기록은 서버가 아니라 게임 저장(이 기기)에 남김
 app.MapGet("/api/astera/parcels", (HttpContext ctx, DbService db) =>
 {
     string? uid = ctx.Session.GetString("UserID");
-    if (uid == null) return Results.Unauthorized();
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
     var rows = Dapper.SqlMapper.Query(conn,
-        "SELECT p.id, p.title, p.message, p.gift::text AS gift FROM astera_parcels p WHERE " + parcelAvailableSql + " ORDER BY p.id",
-        new { uid });
+        "SELECT p.id, p.title, p.message, p.gift::text AS gift FROM astera_parcels p WHERE " + parcelAvailableSql
+        + (uid == null ? " AND (p.targets IS NULL OR p.targets = '')" : "") + " ORDER BY p.id",   // 비회원은 아이디 지정 소포 제외
+        new { uid = uid ?? "" });
     return Results.Json(rows.Select(r => new { id = (int)r.id, title = (string)r.title, message = (string)r.message, gift = JsonOr((string)r.gift, "{}") }));
 });
 

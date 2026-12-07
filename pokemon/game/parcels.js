@@ -3,7 +3,7 @@
 //   * 관리자가 /pokeadmin 에서 만든 소포(포켓몬·도구)를 포켓몬센터 카운터 오른쪽 배달원에게서 받음
 //   * 소포마다 계정당 1번 (서버가 받은 기록을 남김). 전원 / 특정 아이디 / 기간 지정 가능
 //   * 받을 소포가 있으면 배달원 머리 위에 "!" 표시
-//   * 서버(domang.org) + 로그인 상태에서만 동작. 아니면 로그인 안내
+//   * 서버(domang.org)에서 동작. 비회원도 '전원' 소포는 받을 수 있고, 받은 기록은 게임 저장(Flags)에만 남음
 //   server.js 다음에 불러옴 (Server, Account 사용)
 // ============================================================
 'use strict';
@@ -12,12 +12,17 @@ const Parcels = {
   waiting: 0,          // 받을 수 있는 소포 수 (머리 위 ! 표시용)
   _checkedAt: 0,
 
-  online() { return !!(window.Server && Server.enabled && Account.user); },
+  online() { return !!(window.Server && Server.enabled); },
+  guest() { return !Account.user; },
+  // 비회원이 이미 받은 소포 (서버에 기록이 없으니 저장 파일로 거름)
+  // shortcut: 새로 시작하거나 다른 기기면 또 받을 수 있음, 테스터 기간이 끝나면 비회원 지급을 막을 것
+  gotLocally(id) { return Flags.has('parcel_' + id); },
 
   async list() {
     const r = await Server.api('/api/astera/parcels');
     if (!r.ok) throw new Error('parcels ' + r.status);
-    const l = await r.json();
+    let l = await r.json();
+    if (this.guest()) l = l.filter(p => !this.gotLocally(p.id));
     this.waiting = l.length;
     return l;
   },
@@ -61,7 +66,7 @@ INTERIOR_DEFS.PC.npcs.push({ id: 'parcel_man', x: 12, y: 2, sprite: 'NPC 01', di
 SCRIPTS.mysteryGift = async function (w, c) {
   const S = '소포 배달원';
   if (!Parcels.online()) {
-    await say(['어서 오세요! 이상한 소포 배달원입니다.', '이상한 소포는 domang.org 회원으로 로그인해야 받을 수 있어요.\n로그인하면 특별한 포켓몬이 도착할지도 몰라요!'], { speaker: S });
+    await say(['어서 오세요! 이상한 소포 배달원입니다.', '이상한 소포는 domang.org 에서 플레이할 때 받을 수 있어요.'], { speaker: S });
     return;
   }
   let list;
@@ -78,8 +83,11 @@ SCRIPTS.mysteryGift = async function (w, c) {
     await say(['「' + p.title + '」'].concat(p.message ? [p.message] : []), { speaker: '소포' });
     if (!(await yesNo('이 소포를 받으시겠어요?', { speaker: S }))) { await say('알겠어요. 나중에 다시 오시면 드릴게요.', { speaker: S }); continue; }
     let res;
-    try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' })).json(); }
-    catch (e) { res = { ok: false, error: '배송 시스템에 연결할 수 없어요.' }; }
+    if (Parcels.guest()) { Flags.set('parcel_' + p.id); res = { ok: true, gift: p.gift }; }   // 비회원: 목록에 온 내용을 바로 받고 저장에 기록
+    else {
+      try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' })).json(); }
+      catch (e) { res = { ok: false, error: '배송 시스템에 연결할 수 없어요.' }; }
+    }
     if (!res.ok) { await say(res.error || '이 소포는 받을 수 없어요.', { speaker: S }); continue; }
     const { got, toBox } = Parcels.apply(res.gift || {});
     received++;

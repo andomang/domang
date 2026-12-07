@@ -143,9 +143,13 @@ const Input = {
     const t = this.repeatT[k] || 0;
     return this.held[k] && t > 18 && t % 4 === 0;
   },
+  // 여러 방향을 같이 누르면 가장 나중에 누른 방향 (누른 지 가장 짧은 = repeatT 가 가장 작은 것)
+  //   예전엔 위·아래가 항상 이겨서, 위를 누른 채 좌우를 눌러도 방향이 안 바뀌었음
   dir() {
-    for (const d of ['up', 'down', 'left', 'right']) if (this.held[d]) return d;
-    return null;
+    let best = null;
+    for (const d of ['up', 'down', 'left', 'right'])
+      if (this.held[d] && (best === null || (this.repeatT[d] || 0) < (this.repeatT[best] || 0))) best = d;
+    return best;
   },
   consume() { this.pressed = {}; }
 };

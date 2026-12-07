@@ -355,3 +355,21 @@ World.prototype.interact = function () {
   if (dec && DECOR_MAP[dec.name]) { const a = DECOR_MAP[dec.name]; this.runScript(() => (DECOR_ACT[a] || FX_ACT[a]).call(null, w, dec.x, dec.y)); return; }
   return _fxInteractIn.call(this);
 };
+
+// ---------------- 체육관 순간이동 발판 (gym3 방: 별빛·모래빛 체육관) ----------------
+//   관장 자리 왼쪽 아래 노란 발판(6,11)은 원작 그림만 있고 동작이 없어서, 관장을 이긴 뒤에도 눌러도 아무 일이 없었음
+//   → 관장을 이겼으면 입구 앞으로 순간이동, 아직이면 안내만
+SCRIPTS.gymPad = async function (w) {
+  const leader = (w.def.npcs || []).find(n => n.script === 'gymLeader');
+  const L = leader && GYM_LEADERS[leader.arg];
+  if (!L || !Player.badges.includes(L.badge)) { await say('순간이동 발판이다. 지금은 작동하지 않는 것 같다.'); return; }
+  Audio2.se('warp.mp3');
+  await Game.fade(1, 12);
+  const [ex, ey] = w.def.exit;
+  w.load(w.key, ex, ey - 1, 'down');   // 출구 바로 위 칸 (출구 칸에 내리면 곧바로 밖으로 나가 버림)
+  await Game.fade(0, 12);
+};
+for (const k of ['GYM3', 'GYM6']) {
+  const d = INTERIOR_DEFS[k];
+  if (d) (d.triggers || (d.triggers = [])).push({ x: 6, y: 11, w: 1, h: 1, run: 'gymPad' });
+}

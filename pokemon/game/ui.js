@@ -353,7 +353,7 @@ class PartyScreen extends Win {
         if (this.opt.battle.p && this.opt.battle.p.mon === mon) { await this.note(mon.name + J.eunneun(mon.name).slice(mon.name.length) + ' 이미 나와 있다!'); return; }
         this.close(i); return;
       }
-      if (r === 1) await Game.open(new SummaryScreen(this.party, i));
+      if (r === 1) await Game.open(new SummaryScreen(this.party, i, { noSort: true }));   // 전투 중엔 기술 순서 바꾸기 막음 (전투가 기술 번호를 기억함)
       return;
     }
     // 필드
@@ -423,6 +423,7 @@ class SummaryScreen extends Win {
   constructor(list, idx, opt = {}) {
     super(); this.list = list; this.idx = idx; this.opt = opt;
     this.page = opt.learn ? 2 : 0; this.mi = 0;
+    this.sortMode = false; this.sortFrom = -1;   // 기술 화면에서 A → 기술 고르기, A 두 번으로 두 기술 자리 바꾸기
     Audio2.cry(this.mon.species, 0.6);
   }
   get mon() { return this.list[this.idx]; }
@@ -435,11 +436,29 @@ class SummaryScreen extends Win {
       if (Input.trig('B')) { SE.cancel(); this.close(-1); }
       return;
     }
+    if (this.sortMode) { this.updateSort(); return; }
+    // 기술 화면에서 A: 기술 순서 바꾸기로 들어감 (예전엔 A 도 닫기라 순서를 바꿀 방법이 없었음)
+    if (this.page === 2 && Input.trig('A') && !this.opt.noSort && this.mon.moves.length > 1) { SE.ok(); this.sortMode = true; this.mi = 0; this.sortFrom = -1; return; }
     if (Input.trig('left') && this.page > 0) { this.page--; Audio2.se('GUI summary change page', 0.7); }
     if (Input.trig('right') && this.page < 2) { this.page++; Audio2.se('GUI summary change page', 0.7); }
     if (Input.trig('up') && this.list.length > 1) { this.idx = (this.idx + this.list.length - 1) % this.list.length; Audio2.cry(this.mon.species, 0.6); }
     if (Input.trig('down') && this.list.length > 1) { this.idx = (this.idx + 1) % this.list.length; Audio2.cry(this.mon.species, 0.6); }
     if (Input.trig('B') || Input.trig('A')) { SE.cancel(); this.close(-1); }
+  }
+  // 기술 순서 바꾸기: 위아래로 고르고 A → 옮길 기술 표시, 다른 기술에서 A → 두 자리 바꿈. B 는 표시 취소 → 한 번 더 B 면 나감
+  updateSort() {
+    const n = this.mon.moves.length;
+    if (Input.rep('up')) { this.mi = (this.mi + n - 1) % n; SE.cursor(); }
+    if (Input.rep('down')) { this.mi = (this.mi + 1) % n; SE.cursor(); }
+    if (Input.trig('A')) {
+      if (this.sortFrom < 0) { this.sortFrom = this.mi; SE.ok(); }
+      else {
+        const mv = this.mon.moves;
+        if (this.sortFrom !== this.mi) { [mv[this.sortFrom], mv[this.mi]] = [mv[this.mi], mv[this.sortFrom]]; Audio2.se('GUI party switch'); }
+        this.sortFrom = -1;
+      }
+    }
+    if (Input.trig('B')) { SE.cancel(); if (this.sortFrom >= 0) this.sortFrom = -1; else this.sortMode = false; }
   }
   // 기술 배우기 화면 전용 배치 (bg_learnmove.png 칸 위치에 맞춤)
   //   오른쪽: 기존 기술 4칸(위 22px부터 64px 간격) + 아래 따로 떨어진 새 기술 칸(294px)
@@ -503,10 +522,11 @@ class SummaryScreen extends Win {
         const pp = mv ? mv.pp + '/' + mv.max : md.pp + '/' + md.pp;
         text(ctx, 'PP', 342, y + 30, { size: 20, color: '#404040', shadow: '#c0c0c0' });
         text(ctx, pp, 460, y + 30, { size: 20, align: 'right', color: '#404040', shadow: '#c0c0c0' });
-        if (this.opt.learn && i === this.mi) { ctx.strokeStyle = '#f83030'; ctx.lineWidth = 4; ctx.strokeRect(240, y - 10, 254, 60); }
+        if (this.sortMode && i === this.sortFrom) { ctx.strokeStyle = '#3080f8'; ctx.lineWidth = 4; ctx.strokeRect(236, y - 14, 262, 68); }   // 옮길 기술 (파랑)
+        if ((this.opt.learn || this.sortMode) && i === this.mi) { ctx.strokeStyle = '#f83030'; ctx.lineWidth = 4; ctx.strokeRect(240, y - 10, 254, 60); }
       });
       // 선택 기술 설명
-      const sel = this.opt.learn ? moves[this.mi] : null;
+      const sel = this.opt.learn || this.sortMode ? moves[this.mi] : null;
       if (sel) {
         const md = MOVES[sel];
         text(ctx, '분류 ' + ['물리', '특수', '변화'][md.c], 16, 156, { size: 20, color: '#404040', shadow: '#c0c0c0' });
@@ -515,6 +535,7 @@ class SummaryScreen extends Win {
         wrapText(ctx, md.d, 210, 18).slice(0, 5).forEach((l, i) => text(ctx, l, 12, 248 + i * 24, { size: 18, color: '#404040', shadow: '#c0c0c0' }));
       } else {
         text(ctx, '종류: ' + d.t.map(typeName).join('/'), 12, 200, { size: 20, color: '#404040', shadow: '#c0c0c0' });
+        if (!this.opt.noSort && m.moves.length > 1) text(ctx, 'A: 기술 순서 바꾸기', 12, 236, { size: 18, color: '#404040', shadow: '#c0c0c0' });
       }
       return;
     }
