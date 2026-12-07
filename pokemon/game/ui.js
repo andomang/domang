@@ -196,7 +196,7 @@ class FightMenu extends Win {
   }
   draw(ctx) {
     if (this.gims.length) {
-      const on = this.g >= 0, label = on ? GIMMICK_NAME[this.gims[this.g]] + ' 준비!' : 'Q: ' + this.gims.map(g => GIMMICK_NAME[g]).join('/');
+      const on = this.g >= 0, label = on ? GIMMICK_NAME[this.gims[this.g]] + ' 준비!' : (document.body.classList.contains('mobile') ? 'X: ' : 'Q: ') + this.gims.map(g => GIMMICK_NAME[g]).join('/');   // 모바일은 X 버튼(메뉴)으로 켬
       drawWindow(ctx, 4, 244, Math.max(150, textW(ctx, label, 20) + 50), 40, CHOICE_SKIN);
       drawImg(ctx, 'Graphics/UI/Battle/cursor_mega.png', 0, on ? 46 : 0, 46, 46, 8, 246, 36, 36);
       text(ctx, label, 46, 254, { size: 20, color: on ? '#e03050' : '#484848' });
@@ -629,10 +629,20 @@ class BagScreen extends Win {
     // FORM_FIELD(forms.js): 유전자쐐기·네크로플러스·그라시데아꽃 등 변신 도구도 '사용한다' (예전엔 빠져 있어 쓸 수 없었음)
     const usable = !!FORM_FIELD[id] || id === 'ABILITYCAPSULE' || id === 'ABILITYPATCH' || pocketOf(id) === 2 || it.fl.includes('EvolutionStone') || !!it.mv || ['RARECANDY', 'REPEL', 'SUPERREPEL', 'MAXREPEL', 'ESCAPEROPE', 'LINKINGCORD'].includes(id) || /TERASHARD$/.test(id);
     if (usable) opts.push('사용한다');
-    if (pocketOf(id) !== 8) opts.push('버린다');
+    // 가방에서 바로 지니게 하기 (예전엔 포켓몬 → 도구 → 지니게 한다 로만 돼서 메가스톤·구슬을 못 지니게 하는 줄 아는 분이 많았음)
+    if (pocketOf(id) !== 8) opts.push('지니게 한다', '버린다');
     opts.push('그만둔다');
     const r = await Game.open(new ChoiceBox(opts, { cancel: opts.length - 1, x: 280, y: 384 - (opts.length * 34 + 28) - 50, w: 200 }));
     if (opts[r] === '사용한다') await useItemField(id, s => this.note(s), this);
+    else if (opts[r] === '지니게 한다') {
+      const t = await Game.open(new PartyScreen({ mode: 'select', msg: '누구에게 지니게 할까요?' }));
+      const mon = t >= 0 ? Player.party[t] : null;
+      if (!mon) return;
+      if (mon.item) { Bag.add(mon.item); await this.note(mon.name + '에게서 ' + J.eulreul(itemName(mon.item)) + ' 받았다.'); }
+      Bag.remove(id); mon.item = id;
+      await this.note(J.eunneun(mon.name) + ' ' + J.eulreul(itemName(id)) + ' 지니게 되었다.');
+      if (Game.world) Game.world.setupFollower(false);
+    }
     else if (opts[r] === '버린다') {
       const q = await Game.open(new QuantityBox(Bag.count(id)));
       if (q > 0) { Bag.remove(id, q); await this.note(J.eulreul(itemName(id)) + ' ' + q + '개 버렸다.'); }
