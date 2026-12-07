@@ -160,6 +160,7 @@ public static class SocialLogin
             }
             ctx.Session.SetString("UserID", userId);
             ctx.Session.SetString("UserName", nickname);
+            AutoLogin.Issue(ctx, userId);   // 로그인 유지 (30일). 예전엔 카카오·네이버 로그인은 세션만 있어서 금방 풀렸음
             return Results.Redirect(SafeReturn(back));
         });
 

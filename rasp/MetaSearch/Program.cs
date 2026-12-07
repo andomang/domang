@@ -552,9 +552,10 @@ static bool IsSiteAdmin(DbService db, string uid)
 }
 
 // 로그인 상태
-app.MapGet("/api/pokemon/me", (HttpContext ctx, DbService db) =>
+app.MapGet("/api/pokemon/me", (HttpContext ctx, DbService db, MemberDao dao) =>
 {
-    string? uid = ctx.Session.GetString("UserID");
+    // 세션이 끊겼어도 로그인 유지 쿠키가 있으면 다시 로그인 (게임은 사이트 레이아웃을 거치지 않으므로 여기서 복원)
+    string? uid = AutoLogin.Restore(ctx, db, dao);
     ctx.Response.Headers.CacheControl = "no-store";
     bool admin = false;
     if (uid != null) { try { admin = IsSiteAdmin(db, uid); } catch { /* DB 오류 시 일반 회원으로 */ } }
@@ -580,6 +581,7 @@ app.MapPost("/api/astera/login", async (HttpContext ctx, MemberDao dao, DbServic
     string nick = dao.GetNickname(id);
     ctx.Session.SetString("UserID", id);
     ctx.Session.SetString("UserName", nick);
+    AutoLogin.Issue(ctx, id);   // 로그인 유지 (30일)
     return Results.Json(new { ok = true, userId = id, nick, isAdmin = IsSiteAdmin(db, id) });
 });
 
@@ -1467,6 +1469,7 @@ app.MapPost("/api/account/register", async (HttpContext ctx, MemberDao dao, DbSe
     ctx.Session.Remove("EmailVerified");
     ctx.Session.SetString("UserID", input.Userid);
     ctx.Session.SetString("UserName", input.Nickname);
+    AutoLogin.Issue(ctx, input.Userid);   // 로그인 유지 (30일)
     return Results.Json(new { ok = true, userId = input.Userid, nick = input.Nickname });
 });
 
