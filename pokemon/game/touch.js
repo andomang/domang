@@ -11,7 +11,9 @@ const Touch = {
   edit: false,
   press(k) { if (!Input.held[k]) { Input.pending[k] = true; Input.repeatT[k] = 0; } Input.held[k] = true; Audio2.unlock(); },
   release(k) { Input.held[k] = false; },
-  posKey: 'astera_touchpos',
+  // 위치는 세로·가로 따로 기억 (예전엔 하나만 기억해서, 가로에서 정한 위치가 세로로 돌려도 그대로 남아 패드가 위로 쏠렸음)
+  orient() { return innerWidth > innerHeight ? 'land' : 'port'; },
+  get posKey() { return 'astera_touchpos_' + this.orient(); },
   loadPos() { try { return JSON.parse(localStorage.getItem(this.posKey) || '{}'); } catch (e) { return {}; } },
   savePos() {
     const p = {};
@@ -41,12 +43,16 @@ const Touch = {
         '<button data-k="B" class="b">B<small>취소·달리기</small></button><button data-k="run" class="y tog">Y<small>달리기</small></button></div></div>' +
       '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="L">L</button><button data-k="R">R</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button><button id="tc-bug">건의</button></div></div>';
     document.body.appendChild(wrap);
-    // 기본 위치
+    this.place();
+    this.bindPad(); this.bindButtons(); this.bindDrag();
+  },
+  // 지금 방향(세로/가로)에 맞는 위치: 그 방향에서 옮겨 둔 위치가 있으면 그것, 없으면 화면 크기로 기본 위치
+  place() {
+    this.lastOrient = this.orient();
     const W = innerWidth, H = innerHeight, saved = this.loadPos();
     const cb = Game.canvas ? Game.canvas.getBoundingClientRect().bottom : 320;
     const def = { 'tc-pad': { l: '16px', t: (H - 200) + 'px' }, 'tc-btns': { l: (W - 200) + 'px', t: (H - 214) + 'px' }, 'tc-sys': { l: Math.max(8, W / 2 - 160) + 'px', t: Math.min(H - 260, cb + 6) + 'px' } };
     for (const id in def) { const e = document.getElementById(id), p = saved[id] || def[id]; e.style.left = p.l; e.style.top = p.t; this.clampEl(e); }
-    this.bindPad(); this.bindButtons(); this.bindDrag();
   },
   clampEl(e) {
     const r = e.getBoundingClientRect();
@@ -107,7 +113,11 @@ const Touch = {
       const end = e => { if (e.pointerId !== pid) return; pid = null; this.savePos(); };
       g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
     });
-    addEventListener('resize', () => document.querySelectorAll('#touch .tc-group').forEach(g => this.clampEl(g)));
+    // 화면을 돌리면 그 방향의 위치로 다시 놓음 (게임 화면 크기가 먼저 바뀐 뒤에 계산하도록 한 박자 늦게)
+    addEventListener('resize', () => setTimeout(() => {
+      if (this.orient() !== this.lastOrient) this.place();
+      else document.querySelectorAll('#touch .tc-group').forEach(g => this.clampEl(g));
+    }, 60));
   },
 };
 window.addEventListener('load', () => Touch.init());

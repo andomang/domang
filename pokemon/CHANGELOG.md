@@ -3,6 +3,10 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.3.2 — 2026-12-07
+
+- 터치 컨트롤러 위치를 세로(astera_touchpos_port)·가로(astera_touchpos_land) 따로 저장하고, 화면 방향이 바뀌면 다시 배치
+
 ## 1.3.1 — 2026-12-07
 
 - 자동 저장: World.load(맵 이동)·pagehide·화면 숨김 때 저장 (전투 중·관리자 수정 재로드 중 제외). localStorage 저장 실패 시 알림
