@@ -29,7 +29,8 @@ const DECOR_STAMPS = {
 // ── 마을별 장식 목록: [조각, 개수, 배치 방식] ──
 //   방식: center=마을 중심 가까이, path=길 바로 옆, any=아무 빈 곳
 const DECOR_THEMES = {
-  DAWN: [['bigTree', 2, 'any'], ['pond', 1, 'any'], ['bench', 1, 'path'], ['mailbox', 2, 'path'], ['flowerRed', 6, 'any'], ['flowerMix', 4, 'any'], ['bush', 5, 'any']],
+  // 우체통은 두 집의 같은 자리(집 오른쪽 벽 옆)에 고정, 왼쪽 아래 바닷가 꽃 2칸도 장식 꽃으로 (예전엔 지나갈 수 있는 꽃이었음)
+  DAWN: [['mailbox', [[8, 5], [20, 5]], 'at'], ['flowerRed', [[2, 17], [3, 17]], 'at'], ['bigTree', 2, 'any'], ['pond', 1, 'any'], ['bench', 1, 'path'], ['flowerRed', 6, 'any'], ['flowerMix', 4, 'any'], ['bush', 5, 'any']],
   SPRAY: [['fountain', 1, 'center'], ['pond', 2, 'any'], ['lamp', 3, 'path'], ['lampR', 2, 'path'], ['bench', 2, 'center'], ['hedgeH', 2, 'any'], ['trash', 2, 'path'], ['flowerMix', 5, 'any'], ['roundBush', 4, 'any']],
   EMBER: [['shrine', 1, 'center'], ['bigTree', 3, 'any'], ['yellowTree', 2, 'any'], ['lamp', 3, 'path'], ['lampR', 3, 'path'], ['pond', 1, 'any'], ['woodBench', 2, 'path'], ['flowerRed', 5, 'any'], ['bush', 6, 'any']],
   STAR: [['fountain', 1, 'center'], ['statue', 1, 'center'], ['clock', 1, 'center'], ['stallWhite', 1, 'path'], ['stallYellow', 1, 'path'], ['lamp', 4, 'path'], ['lampR', 4, 'path'], ['bench', 3, 'path'], ['trash', 3, 'path'], ['flowerMix', 6, 'any'], ['roundBush', 4, 'any']],
@@ -132,7 +133,9 @@ function decorateTown(m, def, key) {
     const [r0, c0, w, h] = DECOR_STAMPS[name];
     // 후보 위치를 모아서 방식에 맞게 정렬
     const cand = [];
-    for (let y = 1; y + h < H - 1; y++) for (let x = 1; x + w < W - 1; x++) {
+    // 방식 'at': 개수 자리에 [x, y] 목록을 주면 그 자리에만 놓음
+    if (mode === 'at') count.forEach(([x, y], i) => { if (fits(x, y, w, h)) cand.push({ x, y, score: i }); });
+    else for (let y = 1; y + h < H - 1; y++) for (let x = 1; x + w < W - 1; x++) {
       if (!fits(x, y, w, h)) continue;
       if (mode === 'path' && !nearPath(x, y, w, h)) continue;
       const d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
@@ -141,7 +144,7 @@ function decorateTown(m, def, key) {
     cand.sort((a, b) => a.score - b.score);
     let n = 0;
     for (const p of cand) {
-      if (n >= count) break;
+      if (n >= (mode === 'at' ? count.length : count)) break;
       if (!fits(p.x, p.y, w, h)) continue; // 앞서 놓은 장식과 겹치는지 다시 확인
       // 큰 장식끼리 너무 붙지 않게 주변 1칸 여유 (1칸짜리 소품은 예외)
       if (w * h > 1 && !fitsMargin(p.x, p.y, w, h)) continue;
@@ -305,7 +308,7 @@ function decorateRoom(m, def, key) {
     cand.sort((a, b) => a.s - b.s);
     let n = 0;
     for (const p of cand) {
-      if (n >= count) break;
+      if (n >= (mode === 'at' ? count.length : count)) break;
       if (!fits(p.x, p.y, w, h)) continue;
       const added = [];
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
