@@ -1003,7 +1003,7 @@ class CreditsScene {
   constructor() { this.y = 400; this.t = 0; }
   update() { this.t++; }
   async run() {
-    const lines = this.lines = ['포켓몬스터 아스테라', '', '— 나만의 모험 —', '', '플레이어', Player.name, '', '함께한 포켓몬', ...Player.party.map(m => m.name + ' (Lv.' + m.level + ')'), '', '그래픽 · 사운드 · 데이터', 'Pokemon Another Red 에셋', 'Pokémon Essentials', '', '세계 설계 · 프로그래밍', '아스테라 엔진 (HTML5)', '', '그리고 플레이해 준 당신에게', '감사합니다!', '', '', 'THE END'];
+    const lines = this.lines = ['포켓몬스터 아스테라', '', '— 나만의 모험 —', '', '플레이어', Player.name, '', '함께한 포켓몬', ...Player.party.map(m => m.name + ' (Lv.' + m.level + ')'), '', '그래픽 · 사운드 · 데이터', 'Pokemon Another Red 에셋', 'Pokémon Essentials', '나무 그림: InmortalKaktus', '(Pokemon Tree Tile Tones)', '', '세계 설계 · 프로그래밍', '아스테라 엔진 (HTML5)', '', '그리고 플레이해 준 당신에게', '감사합니다!', '', '', 'THE END'];
     const total = lines.length * 40 + 400;
     while (this.y > -total + 200) { this.y -= 0.8; if (Input.held.A) this.y -= 4; await frames(1); }
     await waitA();

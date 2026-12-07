@@ -3,6 +3,22 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.7.0 — 2026-12-08
+
+- 크레딧: README 와 엔딩 크레딧에 나무 그림 출처(InmortalKaktus, Pokemon Tree Tile Tones) 표기
+- TownMapScreen.art(): 장소·길 위치로 대륙 모양(값 노이즈 해안선)과 지형별 색·장식을 4px 도트로 한 번 그려 캐시
+- tilemap.js: 맵 위쪽 끝에 닿지 않은 나무 덩어리와 폭 1칸('n') 나무는 m.props 로 game/art/trees.png(32x48, "Pokemon Tree Tile Tones" by InmortalKaktus) 나무를 그림. 아래 32px 는 below, 꼭대기 16px 는 윗칸 above. TREE_PALETTE 로 지역별 한 가지 색 (색 지역은 테두리 숲까지 전부 나무 그림, 초록 지역은 0열 3행)
+- autotilePattern: RMXP 방식(좌우·위아래 이웃으로 3x3 테두리 칸 선택 + 안쪽 모서리)으로 다시 작성. 예전엔 대부분 조합이 표에 없어 0(가운데 물)으로 떨어짐. 256가지 이웃 조합 모두 표에서 찾아짐을 확인
+- core.js itemName: 기술머신(it.mv)은 "TM02 드래곤크루"처럼 기술 이름을 붙임
+- MOVES.STRUGGLE 정의 (gamedata 에 없어 PP 0이면 오류). 타입 TYPELESS(typeEffect 1배), 위력 50, 필중, 반동 1/4
+- 기절 교체를 턴 끝으로 미룸: checkFaints(defer) — 턴 중엔 쓰러짐·경험치·승패만, 교체는 endOfTurn 뒤. 기절한 상대를 노린 기술은 실패
+- 벽: this.screens[side].reflect/light 5턴, 물리/특수 구분 0.5배, 교체해도 유지 (v.screen 제거)
+- 대타출동: v.sub HP, 대신 맞기·변화 기술 차단·부가 효과/접촉 특성 없음 (소리 기술 제외)
+- 사슬묶기: v.lastMove 기록 추가, disabledT 4턴, AI도 사슬묶인 기술 제외
+- protectCount 는 방어·버티기 외 기술 사용 시 0, 버티기도 연속 성공률 감소
+- 대폭발류 빗나감·방어·무효여도 사용자 기절 / 가루 기술 풀·방진 무효 / THAW_MOVES 로만 자가 해동, 불꽃 공격 맞으면 해동
+- 연속기 횟수 35/35/15/15, 날씨 보정을 급소 전으로
+
 ## 1.6.0 — 2026-12-08
 
 - Ctrl/Cmd+S 빠른 저장 (panel.js quickSave). core.js 는 Ctrl·Cmd 조합키를 게임 입력으로 받지 않음

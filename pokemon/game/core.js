@@ -320,7 +320,8 @@ const pick = arr => arr[rand(arr.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function frames(n) { return new Promise(r => Game.waitFrames(n, r)); }
 function typeName(t) { return (TYPES[t] && TYPES[t].name) || t; }
-function itemName(id) { return (ITEMS[id] && ITEMS[id].name) || id; }
+// 기술머신(TM01 등)은 들어 있는 기술 이름을 붙여 보여 줌: "TM02 드래곤크루" (예전엔 번호만 나와 무슨 기술인지 몰랐음)
+function itemName(id) { const it = ITEMS[id]; if (!it) return id; return it.mv && MOVES[it.mv] ? it.name + ' ' + MOVES[it.mv].name : it.name; }
 function moveName(id) { return (MOVES[id] && MOVES[id].name) || id; }
 function speciesName(id) { return (SPECIES[id] && SPECIES[id].name) || id; }
 // 받침 유무로 조사 선택: josa('피카츄','이','가')

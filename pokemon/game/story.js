@@ -810,16 +810,72 @@ class TownMapScreen extends Win {
     });
     return best;
   }
+  // 대륙 그림 (테스터 건의: 지도 뒤에 그림). 장소 위치로 땅 모양을 만들고, 가까운 장소의 지형으로 색을 칠한 도트 그림
+  //   처음 열 때 한 번만 그려 캔버스에 담아 둠. 같은 씨앗값이라 늘 같은 모양
+  static art() {
+    if (TownMapScreen._art) return TownMapScreen._art;
+    const W = 512, H = 384, P = 4, cw = W / P, ch = H / P;   // 4px 도트
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    // 값 노이즈 (해안선·색 얼룩용)
+    const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263 + 1013) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const noise = (x, y, s) => { const fx = x / s, fy = y / s, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, u = tx * tx * (3 - 2 * tx), v = ty * ty * (3 - 2 * ty);
+      const a = hsh(x0, y0), b = hsh(x0 + 1, y0), d = hsh(x0, y0 + 1), e = hsh(x0 + 1, y0 + 1); return a + (b - a) * u + (d - a) * v + (a - b - d + e) * u * v; };
+    // 장소별 지형
+    const BIOME = { R2: 'forest', FOREST: 'forest', R5: 'rock', PEAK: 'rock', R6: 'snow', FROST: 'snow', R7: 'sand', DUNE: 'sand', R8: 'beach', CORAL: 'beach', R9: 'lava', MAGMA: 'lava', ORIGIN: 'myst', MEADOW: 'meadow' };
+    const COL = { grass: ['#6cb85a', '#5ea94e'], forest: ['#3f8a45', '#347a3b'], rock: ['#a08c6a', '#8c7a5c'], snow: ['#e8f0f8', '#cddbea'], sand: ['#e2c477', '#d2b062'], beach: ['#eedca4', '#dfca8c'], lava: ['#7a4c3c', '#6a3e30'], myst: ['#8f80ad', '#7d6e9c'], meadow: ['#a6d05c', '#94c04e'] };
+    const nodes = Object.entries(MAP_NODES);
+    // 길(장소 사이 연결선)까지의 거리도 땅으로 쳐서 대륙이 이어지게
+    const segs = [];
+    for (const k in MAP_NODES) for (const s in (MAPS[k].exits || {})) { const t = MAPS[k].exits[s].to; if (MAP_NODES[t]) segs.push([MAP_NODES[k], MAP_NODES[t]]); }
+    const segD = (px, py, [[ax, ay], [bx, by]]) => { const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
+    const land = [], biome = [];
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const px = x * P + 2, py = y * P + 2;
+      let d = Infinity; for (const s of segs) d = Math.min(d, segD(px, py, s));
+      const n = noise(px, py, 38) * 0.7 + noise(px, py, 13) * 0.3;
+      land.push(d - (34 + n * 34));   // 0 이하면 땅
+      let best = 'grass', bd = Infinity;
+      for (const [k, [nx, ny]] of nodes) { const dd = Math.hypot(px - nx, py - ny) + noise(px + 500, py, 20) * 26; if (dd < bd) { bd = dd; best = BIOME[k] || 'grass'; } }
+      biome.push(best);
+    }
+    const at = (x, y) => (x < 0 || y < 0 || x >= cw || y >= ch) ? 99 : land[y * cw + x];
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const v = land[y * cw + x], px = x * P, py = y * P, n = noise(px, py, 9);
+      let col;
+      if (v > 0) col = v < 7 ? '#5e9ad6' : (v < 16 ? '#3f7fc2' : ((x + y) % 7 === 0 && n > 0.6 ? '#4a88c8' : '#2f68aa'));   // 얕은 바다 → 깊은 바다(물결 점)
+      else if (v > -5) col = '#ecdca8';   // 모래 해안
+      else { const b = COL[biome[y * cw + x]]; col = b[n > 0.55 ? 1 : 0]; }
+      g.fillStyle = col; g.fillRect(px, py, P, P);
+      // 해안선 테두리
+      if (v <= 0 && (at(x + 1, y) > 0 || at(x - 1, y) > 0 || at(x, y + 1) > 0 || at(x, y - 1) > 0)) { g.fillStyle = 'rgba(70,60,40,0.55)'; g.fillRect(px, py, P, P); }
+    }
+    // 지형 장식: 숲엔 나무, 바위산엔 산, 설원엔 눈 덮인 산, 화산엔 분화구, 사막엔 모래 언덕
+    const deco = (k, f) => { const [nx, ny] = MAP_NODES[k]; f(nx, ny); };
+    const tree = (x, y) => { g.fillStyle = '#255c2c'; g.fillRect(x - 3, y - 4, 6, 6); g.fillStyle = '#4d9a52'; g.fillRect(x - 2, y - 4, 3, 3); g.fillStyle = '#5a3a24'; g.fillRect(x - 1, y + 2, 2, 2); };
+    const mount = (x, y, s, snow) => { g.fillStyle = '#6e5e44'; g.beginPath(); g.moveTo(x - s, y + s * 0.6); g.lineTo(x, y - s * 0.7); g.lineTo(x + s, y + s * 0.6); g.fill();
+      g.fillStyle = '#8c7a5c'; g.beginPath(); g.moveTo(x - s, y + s * 0.6); g.lineTo(x, y - s * 0.7); g.lineTo(x - s * 0.15, y + s * 0.6); g.fill();
+      g.fillStyle = snow ? '#ffffff' : '#d8d0c0'; g.beginPath(); g.moveTo(x - s * 0.3, y - s * 0.25); g.lineTo(x, y - s * 0.7); g.lineTo(x + s * 0.3, y - s * 0.25); g.fill(); };
+    const R = (k) => hsh(k * 7, 3);
+    for (const k of ['R2', 'FOREST']) deco(k, (x, y) => { for (let i = 0; i < 14; i++) tree(Math.round(x - 26 + R(i + x) * 52), Math.round(y - 22 + R(i + y + 40) * 44)); });
+    deco('PEAK', (x, y) => { mount(x - 22, y - 4, 13); mount(x + 20, y - 8, 15); mount(x - 2, y + 18, 10); });
+    deco('R5', (x, y) => { mount(x + 24, y, 10); });
+    deco('FROST', (x, y) => { mount(x - 4, y + 22, 12, true); mount(x + 26, y + 14, 10, true); });
+    deco('R6', (x, y) => { mount(x - 26, y + 10, 11, true); });
+    deco('MAGMA', (x, y) => { mount(x - 26, y + 22, 16); g.fillStyle = '#e05a2a'; g.fillRect(x - 30, y + 8, 8, 4); g.fillStyle = '#f8a040'; g.fillRect(x - 28, y + 6, 4, 2); });
+    for (const k of ['DUNE', 'R7']) deco(k, (x, y) => { g.strokeStyle = '#b8964e'; g.lineWidth = 2; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x - 20 + i * 18, y + 20 + (i % 2) * 6, 7, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } });
+    TownMapScreen._art = c;
+    return c;
+  }
   draw(ctx) {
-    drawImg(ctx, 'Graphics/UI/Town Map/bg.png', 0, 0) || (ctx.fillStyle = '#244', ctx.fillRect(0, 0, 512, 384));
-    ctx.fillStyle = 'rgba(10,40,90,0.55)'; ctx.fillRect(0, 0, 512, 384);
-    // 바다/대륙 실루엣
-    ctx.fillStyle = 'rgba(90,170,90,0.55)';
-    ctx.beginPath(); ctx.ellipse(270, 190, 250, 175, -0.1, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
-    for (const k in MAP_NODES) for (const side in (MAPS[k].exits || {})) {
-      const t = MAPS[k].exits[side].to; if (!MAP_NODES[t]) continue;
-      ctx.beginPath(); ctx.moveTo(...MAP_NODES[k]); ctx.lineTo(...MAP_NODES[t]); ctx.stroke();
+    ctx.drawImage(TownMapScreen.art(), 0, 0);
+    // 길: 어두운 테두리 + 밝은 선 (그림 위에서도 잘 보이게)
+    for (const [w, col] of [[6, 'rgba(40,30,20,0.55)'], [3, '#fff6d8']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      for (const k in MAP_NODES) for (const side in (MAPS[k].exits || {})) {
+        const t = MAPS[k].exits[side].to; if (!MAP_NODES[t]) continue;
+        ctx.beginPath(); ctx.moveTo(...MAP_NODES[k]); ctx.lineTo(...MAP_NODES[t]); ctx.stroke();
+      }
     }
     const vis = Player.visited || {};
     for (const k in MAP_NODES) {

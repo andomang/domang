@@ -45,4 +45,5 @@ python -m http.server 8790
 
 - 이 저장소에는 **게임 코드만** 있습니다. 그래픽·사운드·데이터 에셋은 포함하지 않습니다.
 - 에셋은 팬게임 **Pokemon: Another Red**(제작 YOUNG)의 리소스를 사용했습니다. Another Red가 사용한 Pokémon Essentials(Poccil, Maruno 외), 플러그인, 스프라이트·타일·음악 제작자들의 크레딧은 원작의 Credit.txt를 따릅니다.
+- 맵의 홀로 선 나무 그림(`game/art/trees.png`)은 InmortalKaktus의 **Pokemon Tree Tile Tones**를 사용했습니다.
 - 비영리 팬메이드 프로젝트입니다. 포켓몬스터는 (주)포켓몬, 닌텐도, 게임프리크의 등록상표이며 수익 창출은 없습니다.

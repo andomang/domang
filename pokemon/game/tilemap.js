@@ -11,17 +11,18 @@ AUTOTILE_TABLE.forEach((q, i) => { const k = q.join(','); if (AUTOTILE_LOOKUP[k]
 // 이웃 연결 정보로 오토타일 패턴 번호 계산
 function autotilePattern(same) {
   // same(dx,dy) -> bool
+  // RMXP 방식: 위아래·좌우 이웃으로 3x3 테두리 그림 중 어느 칸을 쓸지 정하고, 그 칸의 네 귀퉁이(16px)를 가져옴
+  //   네 귀퉁이를 따로따로 골랐더니 표(AUTOTILE_TABLE)에 없는 조합이 생겨 물가 테두리가 전부 '가운데 물'로 바뀌고
+  //   계단 모서리에만 바위 점이 찍혔음 (테스터 제보 "물 깨짐")
+  const L = same(-1, 0), R = same(1, 0), U = same(0, -1), D = same(0, 1);
+  const pick = (a, b, d) => a && b ? 1 : (!a && b ? 0 : (a && !b ? 2 : (d ? 2 : 0)));
   const q = [];
   for (let qi = 0; qi < 4; qi++) {
     const dx = qi % 2, dy = qi >> 1;
     const sx = dx ? 1 : -1, sy = dy ? 1 : -1;
-    const h = same(sx, 0), v = same(0, sy), d = same(sx, sy);
     let cx, cy;
-    if (h && v && d) { cx = 2 + dx; cy = 4 + dy; }
-    else if (h && v) { cx = 4 + dx; cy = dy; }
-    else if (!h && !v) { cx = (dx ? 4 : 0) + dx; cy = (dy ? 6 : 2) + dy; }
-    else if (h) { cx = 2 + dx; cy = (dy ? 6 : 2) + dy; }
-    else { cx = (dx ? 4 : 0) + dx; cy = 4 + dy; }
+    if (same(sx, 0) && same(0, sy) && !same(sx, sy)) { cx = 4 + dx; cy = dy; }   // 안쪽 모서리
+    else { cx = pick(L, R, dx) * 2 + dx; cy = 2 + pick(U, D, dy) * 2 + dy; }
     q.push(cy * 6 + cx + 1);
   }
   const k = q.join(',');
@@ -85,6 +86,13 @@ function getTileset(id) { return TILESET_CACHE[id] || (TILESET_CACHE[id] = new T
 
 // 타일 번호 헬퍼: 타일셋 이미지의 (행, 열)
 const T = (r, c) => 384 + r * 8 + c;
+// 홀로 선 나무 그림 (32x48 15종: 5열 색 × 3행 밝기). 무료 에셋 "Pokemon Tree Tile Tones" by InmortalKaktus (README·엔딩 크레딧에 표기)
+// (게임 에셋 폴더가 아니라 game/art 에 있어 img() 대신 직접 불러옴. places.js 의 장소 그림과 같은 방식)
+const TREE_IMG = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'game/art/trees.png' }) : null;
+// 지역별 나무 색: 맵 하나엔 한 가지 색만 (섞으면 어색함 — 테스터 지적)
+//   여기 있는 지역은 테두리 숲까지 전부 그 색 나무 그림으로, 없는 지역(초록)은 테두리는 타일 나무 + 원래 나무와 비슷한 밝은 초록
+//   값: trees.png 열 (1 청록, 2 노랑, 3 주황, 4 빨강)
+const TREE_PALETTE = { EMBER: 3, MAGMA: 4, R9: 4, DUNE: 2, R7: 2, FROST: 1, R6: 1, ORIGIN: 1, RIFT_TIME: 2, PORTAL_PAST: 2 };
 
 class TileMap {
   constructor(w, h, tsId, layers) {
@@ -92,6 +100,7 @@ class TileMap {
     this.layers = layers || [0, 1, 2].map(() => new Array(w * h).fill(0));
     // 타일 설정과 상관없이 막아야 하는 칸 (예: 좁은 나무 윗부분은 타일셋상 '통과 가능'이라 직접 막음)
     this.solid = new Set();
+    this.props = [];   // 홀로 선 나무 {x, y, c, r}: 칸에는 아랫부분, 윗칸에는 꼭대기 16px 를 캐릭터 위에 그림
   }
   get(x, y, z) { return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? 0 : this.layers[z][x + y * this.w]; }
   set(x, y, z, id) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.layers[z][x + y * this.w] = id; }
@@ -132,6 +141,14 @@ class TileMap {
           this.ts.drawTile(ctx, id, x * TILE - camX, y * TILE - camY, anim);
         }
       }
+    }
+    // 홀로 선 나무: 아래 32px 는 캐릭터 밑(그 칸), 꼭대기 16px 는 캐릭터 위(윗칸 — 나무 뒤에 선 사람을 가림)
+    const tim = this.props.length && TREE_IMG && TREE_IMG.complete && TREE_IMG.naturalWidth ? TREE_IMG : null;
+    if (tim) for (const p of this.props) {
+      if (p.x < x0 - 1 || p.x > x1 || p.y < y0 - 1 || p.y > y1 + 1) continue;
+      const sx = p.c * 32, sy = p.r * 48, dx = p.x * TILE - camX, dy = p.y * TILE - camY;
+      if (part === 'below') ctx.drawImage(tim, sx, sy + 16, 32, 32, dx, dy, 32, 32);
+      else ctx.drawImage(tim, sx, sy, 32, 16, dx, dy - 16, 32, 16);
     }
   }
 }
@@ -215,19 +232,26 @@ function buildOutdoorMap(def) {
       x = e + 1;
     }
   }
-  // 세로로 2칸 이하인 큰 나무(2칸 폭)는 꼭대기·밑동 조각만 붙어 가운데가 빠진 채 잘려 보였음 (테스터 제보 "나무가 깨져요")
-  //   → 그런 칸과 짝 칸은 좁은 나무('n')로 그림: 2칸이면 작은 나무 한 그루, 1칸이면 덤불 (맵 끝에 닿은 숲은 이어지므로 제외)
-  {
-    const short = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const col = treeCol[y][x];
-      if (col !== 0 && col !== 1) continue;
-      let t = y, b = y;
-      while (t > 0 && isC(ch(x, t - 1), 'T')) t--;
-      while (b < h - 1 && isC(ch(x, b + 1), 'T')) b++;
-      if (b - t + 1 <= 2 && t > 0 && b < h - 1) short.push([x, y], [x + (col === 0 ? 1 : -1), y]);
-    }
-    for (const [x, y] of short) if (treeCol[y][x] === 0 || treeCol[y][x] === 1) treeCol[y][x] = 'n';
+  // 홀로 선 나무 그림(trees.png, 32x48 · 무료 에셋)으로 그릴 칸 (x + y * w)
+  //   - 폭 1칸 나무('n')와, 맵 위쪽 끝에 닿지 않은 나무 덩어리 전부 (테스터 제보 "나무가 깨져요", "윗부분이 잘려요")
+  const propCells = new Set();
+  const mapKey = typeof MAPS !== 'undefined' ? Object.keys(MAPS).find(k => MAPS[k] === def) : null;
+  const tone = TREE_PALETTE[mapKey], allProps = tone !== undefined;   // 색 있는 지역은 모든 나무를 그림으로
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const col = treeCol[y][x];
+    if (col === 'n' || allProps) { propCells.add(x + y * w); continue; }
+    if (col !== 0 && col !== 1) continue;
+    let t = y, b = y;
+    while (t > 0 && isC(ch(x, t - 1), 'T')) t--;
+    while (b < h - 1 && isC(ch(x, b + 1), 'T')) b++;
+    // 맵 위쪽 끝에 붙은 숲(밑동이 보여 자연스러움)만 타일셋 나무로 둠. 나머지는 모두 나무 그림:
+    //   맵 안쪽 덩어리는 맨 윗줄 조각에 '위 나무 그림자'가 잘린 채 남고,
+    //   맵 아래쪽 테두리는 나무 윗부분만 한 줄로 늘어서 잘려 보였음 (테스터 제보)
+    if (t === 0) continue;
+    const px = x + (col === 0 ? 1 : -1);
+    let pt = y; while (pt > 0 && isC(ch(px, pt - 1), 'T')) pt--;
+    if (pt === 0) continue;   // 짝 칸이 위쪽 끝 숲이면 둘 다 타일 그대로 (반쪽 나무가 남지 않게)
+    propCells.add(x + y * w); propCells.add(px + y * w);
   }
   // 세로로 이어진 T 칸 수 (좁은 나무 높이 고르기용)
   // 좁은 나무('n') 칸끼리만 세로로 이어 셈 (옆 큰 나무 칸까지 세면 높이가 틀어져 나무가 잘려 보임)
@@ -259,6 +283,12 @@ function buildOutdoorMap(def) {
       case 'f': m.set(x, y, 0, GRASS); m.set(x, y, 1, 48 * 5); break; // 꽃(애니메이션)
       case 'T': {
         m.set(x, y, 0, GRASS);
+        if (propCells.has(x + y * w)) {
+          // 초록 지역: 원래 타일 나무와 가장 비슷한 밝은 초록(0열 3행) 하나. 색 지역: 그 색의 가운데 밝기(2행) 하나
+          m.props.push({ x, y, c: allProps ? tone : 0, r: 2 });
+          m.solid.add(x + y * w);
+          break;
+        }
         const up = isC(ch(x, y - 1), 'T') || ch(x, y - 1) === null;
         const down = isC(ch(x, y + 1), 'T') || ch(x, y + 1) === null;
         const col = treeCol[y][x];
@@ -304,6 +334,7 @@ function buildOutdoorMap(def) {
       m.set(ox + dx, oy + dy, z, id);
     }
   }
+  m.props.sort((p, q) => p.y - q.y);   // 뒤(위쪽) 나무부터 그려 앞 나무가 덮게
   return m;
 }
 

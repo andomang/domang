@@ -16,6 +16,7 @@ const ANIM_BY_TYPE = {
 
 function typeEffect(atkType, defTypes) {
   let m = 1;
+  if (atkType === 'TYPELESS') return 1;
   for (const d of defTypes) {
     const t = TYPES[d]; if (!t) continue;
     if (t.i.includes(atkType)) return 0;
@@ -26,6 +27,14 @@ function typeEffect(atkType, defTypes) {
 }
 function stageMul(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
 function accStageMul(s) { return s >= 0 ? (3 + s) / 3 : 3 / (3 - s); }
+
+// 발버둥: PP가 모두 떨어졌을 때 쓰는 기술. gamedata 에 없어서 예전엔 쓰는 순간 오류로 전투가 멈췄음
+//   원작(6세대~): 타입 없음(어느 타입에도 보통 효과, 고스트도 맞음) · 위력 50 · 반드시 맞음 · 최대 HP의 1/4 반동
+if (typeof MOVES !== 'undefined' && !MOVES.STRUGGLE) MOVES.STRUGGLE = { name: '발버둥', t: 'TYPELESS', c: 0, p: 50, a: 0, pp: 1, tg: 'NearOther', pr: 0, f: 'Struggle', ec: 0, fl: ['Contact'], d: '다른 기술을 쓸 수 없을 때 필사적으로 발버둥 친다. 자신도 데미지를 입는다.' };
+// 가루·포자 기술: 원작(6세대~) 풀 타입·방진(OVERCOAT)에게는 효과 없음 (gamedata 에 가루 표시가 없어 목록으로)
+const POWDER_MOVES = ['SLEEPPOWDER', 'STUNSPORE', 'POISONPOWDER', 'SPORE', 'COTTONSPORE', 'RAGEPOWDER', 'MAGICPOWDER', 'POWDER'];
+// 얼어 있어도 쓰면 스스로 녹는 기술 (원작: 불꽃 타입이라고 다 녹지 않음)
+const THAW_MOVES = ['FLAMEWHEEL', 'SACREDFIRE', 'FLAREBLITZ', 'SCALD', 'STEAMERUPTION', 'FUSIONFLARE', 'PYROBALL', 'BURNUP', 'SCORCHINGSANDS', 'MATCHAGOTCHA'];
 
 class Battler {
   constructor(mon, side) { this.mon = mon; this.side = side; this.reset(); }
@@ -55,6 +64,7 @@ class Battle {
     this.anim = null; this.ball = null;
     this.participants = new Set();
     this.runAttempts = 0;
+    this.screens = { p: { reflect: 0, light: 0 }, f: { reflect: 0, light: 0 } };   // 벽은 그 편에 5턴 (교체해도 남음)
     this.result = null;
     this.evolveQueue = [];
     this.moneyGain = 0;
@@ -328,7 +338,7 @@ class Battle {
     this.msgShown = this.msgText.length;
     const cmd = await Game.open(new BattleCommandMenu(this));
     if (cmd === 0) {
-      const usable = this.p.mon.moves.filter(m => m.pp > 0);
+      const usable = this.p.mon.moves.filter(m => m.pp > 0 && m.id !== this.p.v.disabled);
       if (!usable.length) { await this.say(this.p.mon.name + '에게는 쓸 수 있는 기술이 없다!'); return { type: 'move', move: 'STRUGGLE' }; }
       const mi = await Game.open(new FightMenu(this));
       if (mi < 0) return null;
@@ -359,7 +369,7 @@ class Battle {
     if (f.v.charging) return { type: 'move', move: f.v.charging };
     // 관장: 체력이 낮으면 고급상처약 사용
     if (this.leaderPotion > 0 && f.mon.hp < f.mon.maxhp * 0.3 && f.mon.hp > 0) { this.leaderPotion--; return { type: 'foeitem' }; }
-    const usable = f.mon.moves.filter(m => m.pp > 0 && MOVES[m.id]);
+    const usable = f.mon.moves.filter(m => m.pp > 0 && MOVES[m.id] && m.id !== f.v.disabled);
     if (!usable.length) return { type: 'move', move: 'STRUGGLE' };
     if (this.wild) return { type: 'move', move: pick(usable).id };
     let best = null, bestS = -1;
@@ -421,15 +431,15 @@ class Battle {
         continue;
       }
       if (a.type === 'recharge') { me.v.recharge = false; await this.say(J.eunneun(me.name) + ' 공격의 반동으로 움직일 수 없다!'); continue; }
-      // 상대가 이 턴에 (혼란 자해·반동 등으로) 쓰러져 다음 포켓몬으로 바뀌었으면, 상대를 노린 기술은 실패
-      //   예전엔 새로 나온 포켓몬이 그대로 맞았음 (테스터 제보). 직접 교체한 경우엔 원작처럼 새 포켓몬이 맞음
+      // 상대가 이 턴에 (혼란 자해·반동 등으로) 쓰러졌으면 상대를 노린 기술은 실패 (원작: 다음 포켓몬은 턴이 끝난 뒤 나옴)
+      //   예전엔 바로 다음 포켓몬이 나와서 그 포켓몬이 맞았음 (테스터 제보). 직접 교체한 경우엔 원작처럼 새 포켓몬이 맞음
       const os = side === 'p' ? 'f' : 'p';
-      if (other !== chooser[os] && acts[os].type !== 'switch' && !['User', 'UserSide', 'BothSides', 'UserAndAllies'].includes((MOVES[a.move] || {}).tg)) {
+      if ((other.mon.fainted || (other !== chooser[os] && acts[os].type !== 'switch')) && !['User', 'UserSide', 'BothSides', 'UserAndAllies'].includes((MOVES[a.move] || {}).tg)) {
         await this.say('그러나 기술을 받을 상대가 없었다!');
         continue;
       }
       await this.useMove(me, other, a.move, a.slot);
-      if (await this.checkFaints()) return;
+      if (await this.checkFaints(true)) return;   // 쓰러짐·승패만 처리하고, 다음 포켓몬은 턴 끝에 내보냄
     }
     if (this.result) return;
     await this.endOfTurn();
@@ -578,7 +588,7 @@ class Battle {
       mon.status = null; await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 눈을 떴다!');
     }
     if (mon.status === 'FRZ') {
-      if (chance(0.2) || md.t === 'FIRE') { mon.status = null; await this.say(user.name + '의 얼음이 녹았다!'); }
+      if (chance(0.2) || THAW_MOVES.includes(moveId)) { mon.status = null; await this.say(user.name + '의 얼음이 녹았다!'); }
       else { await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 얼어버려서 움직일 수 없다!'); return; }
     }
     if (user.v.flinch && this.ab(user) !== 'INNERFOCUS') { user.v.flinch = false; await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 풀이 죽어 움직일 수 없었다!'); return; }
@@ -605,6 +615,11 @@ class Battle {
     if (user.dyna && moveId !== 'STRUGGLE') { md = maxMoveData(mon, moveId); f = md.f; }
     else if (user.zArm && moveId !== 'STRUGGLE') { const z = zMoveData(mon, moveId); if (z) { md = z; f = z.f; user.zArm = false; this.sprites[side].glow = mon.teraOn ? TYPE_COLORS[mon.tera] : null; Audio2.se('Battle ability'); await Game.flash(1); } }
     await this.say(user.name + '의 ' + md.name + '!', false);
+    user.v.lastMove = moveId;   // 사슬묶기(Disable) 대상 (예전엔 기록이 없어 사슬묶기가 항상 실패)
+    // 방어·버티기를 연달아 쓰면 성공률이 1/3씩 줄고, 다른 기술을 쓰면 초기화 (예전엔 초기화가 없어 계속 낮은 확률)
+    if (!/^ProtectUser|^UserEnduresFaintingThisTurn/.test(f)) user.v.protectCount = 0;
+    // 대폭발·자폭: 빗나가거나 막혀도 사용자는 쓰러짐 (원작)
+    const selfKO = async () => { if (/^UserFaints/.test(f) && !mon.fainted) await this.damage(user, mon.hp); };
     // 2턴 기술
     if (/^TwoTurnAttack/.test(f) && !user.v.charging) {
       user.v.charging = moveId;
@@ -617,6 +632,7 @@ class Battle {
     // 방어
     if (target.v.protect && md.tg !== 'User' && md.tg !== 'UserSide' && md.tg !== 'BothSides' && !/IgnoreProtections|RemoveProtections/.test(f)) {
       await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 공격으로부터 몸을 지켰다!');
+      await selfKO();
       return;
     }
     const selfTarget = md.tg === 'User' || md.tg === 'UserSide' || md.tg === 'BothSides' || md.tg === 'UserAndAllies';
@@ -630,10 +646,15 @@ class Battle {
       if (Math.random() * 100 >= acc) {
         await this.say('그러나 ' + target.name + '에게는 맞지 않았다!');
         if (/^CrashDamage/.test(f)) { await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 기세 좋게 땅에 부딪혔다!'); await this.damage(user, Math.floor(mon.maxhp / 2)); }
+        await selfKO();
         return;
       }
     }
-    if (!selfTarget && await this.abilityImmune(user, target, md)) return;
+    if (!selfTarget && await this.abilityImmune(user, target, md)) { await selfKO(); return; }
+    // 가루·포자 기술은 풀 타입·방진에게 효과 없음
+    if (POWDER_MOVES.includes(moveId) && (this.types(target).includes('GRASS') || this.ab(target) === 'OVERCOAT')) { await this.say(target.name + '에게는 효과가 없는 것 같다...'); return; }
+    // 대타: 상대를 노린 변화 기술은 막힘 (소리 기술 제외)
+    if (md.c === 2 && !selfTarget && target.v.sub > 0 && !(md.fl || []).includes('Sound')) { await this.say('그러나 실패했다!'); return; }
     // 변화 기술
     if (md.c === 2) {
       await this.playAnim(md.t, selfTarget ? side : tside, 2);
@@ -644,19 +665,31 @@ class Battle {
     // 공격 기술
     if (this.weatherMod(md.t) === 0) { await this.say(md.t === 'FIRE' ? '강한 비에 불꽃 공격이 사그라들었다!' : '아주 강한 햇살에 물 공격이 증발했다!'); return; }
     const eff = typeEffect(md.t, this.types(target));
-    if (eff === 0) { await this.say(target.name + '에게는 효과가 없는 것 같다...'); return; }
+    if (eff === 0) { await this.say(target.name + '에게는 효과가 없는 것 같다...'); await selfKO(); return; }
     let hits = 1;
     if (/^HitTwoTimes/.test(f)) hits = 2;
     else if (/^HitThreeTimes/.test(f)) hits = 3;
-    else if (/^HitTwoToFiveTimes/.test(f)) hits = this.ab(user) === 'SKILLLINK' ? 5 : [2, 2, 2, 3, 3, 3, 4, 5][rand(8)];
-    let total = 0, hitCount = 0, crit = false;
+    else if (/^HitTwoToFiveTimes/.test(f)) hits = this.ab(user) === 'SKILLLINK' ? 5 : [2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5][rand(20)];
+    let total = 0, hitCount = 0, crit = false, subHit = false;
     for (let h = 0; h < hits; h++) {
       if (target.mon.fainted) break;
       await this.playAnim(md.t, tside, md.c);
       const r = this.calcDamage(user, target, md, f);
       crit = r.crit;
+      if (target.v.sub > 0 && !(md.fl || []).includes('Sound')) {
+        // 대타가 대신 맞음: 본체 HP는 그대로, 부가 효과도 없음
+        const d = Math.min(r.dmg, target.v.sub); target.v.sub -= d; subHit = true;
+        Audio2.se('Battle damage normal'); await this.shake(tside);
+        await this.say('대타가 ' + target.name + ' 대신 공격을 받았다!');
+        if (target.v.sub <= 0) { target.v.sub = 0; await this.say(target.name + '의 대타는 사라져 버렸다...'); }
+        total += d; hitCount++;
+        if (r.crit) await this.say('급소에 맞았다!');
+        continue;
+      }
       total += await this.damage(target, r.dmg, eff);
       hitCount++;
+      // 불꽃 기술에 맞으면 얼음이 녹음 (원작)
+      if (md.t === 'FIRE' && target.mon.status === 'FRZ' && !target.mon.fainted) { target.mon.status = null; await this.say(target.name + '의 얼음이 녹았다!'); }
       if (r.crit) await this.say('급소에 맞았다!');
     }
     if (eff > 1) await this.say('효과가 굉장했다!');
@@ -664,7 +697,7 @@ class Battle {
     if (hits > 1) await this.say(hitCount + '번 맞았다!');
     // 추가 효과
     if (f === 'MaxMove') { await this.applyMaxEffect(user, target, md.key); return; }
-    await this.afterDamage(user, target, md, f, total);
+    await this.afterDamage(user, target, md, f, total, subHit);
   }
   calcDamage(user, target, md, f) {
     const L = user.mon.level;
@@ -689,14 +722,17 @@ class Battle {
     const A = (phys ? user.mon.stats[1] : user.mon.stats[3]) * stageMul(aS);
     const D = ((phys || f === 'UseTargetDefenseInsteadOfTargetSpDef') ? target.mon.stats[2] : target.mon.stats[4]) * stageMul(dS);
     let dmg = Math.floor(Math.floor(Math.floor(2 * L / 5 + 2) * P * A / Math.max(1, D)) / 50) + 2;
+    // 원작 순서: 날씨 → 급소 → 난수 → 자속 → 상성 → 화상 → 벽
+    dmg = Math.floor(dmg * this.weatherMod(md.t));
     if (crit) dmg = Math.floor(dmg * (this.ab(user) === 'SNIPER' ? 2.25 : 1.5));
     dmg = Math.floor(dmg * (85 + rand(16)) / 100);
     dmg = Math.floor(dmg * this.stab(user, md.t));
-    dmg = Math.floor(dmg * this.weatherMod(md.t));
     dmg = Math.floor(dmg * typeEffect(md.t, this.types(target)));
     if (phys && user.mon.status === 'BRN' && this.ab(user) !== 'GUTS') dmg = Math.floor(dmg / 2);
     dmg = Math.floor(dmg * this.abDefenseMod(user, target, md, typeEffect(md.t, this.types(target))));
-    if (target.v.screen && !crit) dmg = Math.floor(dmg * 0.66);
+    // 리플렉터는 물리만, 빛의장막은 특수만 절반 (예전엔 둘 다 모든 공격 0.66배·교체하면 사라짐)
+    const sc = this.screens && this.screens[target === this.p ? 'p' : 'f'];
+    if (sc && !crit && ((phys && sc.reflect) || (!phys && sc.light))) dmg = Math.floor(dmg / 2);
     return { dmg: Math.max(1, dmg), crit };
   }
   async damage(b, dmg, eff = 1) {
@@ -813,14 +849,27 @@ class Battle {
       target.v.seeded = true; await this.say(target.name + '에게 씨앗을 심었다!'); return true;
     }
     if (f === 'ResetAllBattlersStatStages') { this.p.reset(); this.f.reset(); await this.say('모든 능력 변화가 원래대로 돌아왔다!'); return true; }
-    if (/StartUserSide(Physical|Special)?Damage|StartWeakenDamageAgainstUserSide|Reflect|LightScreen/.test(f) || md.name === '리플렉터' || md.name === '빛의장막') {
-      user.v.screen = 5; await this.say(user.name + '의 주위에 벽이 생겼다!'); return true;
+    if (/StartWeaken(Physical|Special)DamageAgainstUserSide/.test(f)) {
+      const k = /Physical/.test(f) ? 'reflect' : 'light', sc = this.screens[user === this.p ? 'p' : 'f'];
+      if (sc[k]) return false;   // 이미 쳐져 있으면 실패
+      sc[k] = 5;
+      await this.say((user === this.p ? '우리 편' : '상대 편') + ' 주위에 ' + (k === 'reflect' ? '리플렉터가 생겨 물리공격에 강해졌다!' : '빛의장막이 생겨 특수공격에 강해졌다!'));
+      return true;
     }
     if (f === 'RaiseUserCriticalHitRate2' || f === 'RaiseUserCriticalHitRate') { user.v.focus = true; await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 기합이 들어갔다!'); return true; }
-    if (f === 'UserEnduresFaintingThisTurn') { user.v.endure = true; await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 버티기 태세에 들어갔다!'); return true; }
-    if (f === 'DisableTargetLastMoveUsed' && target.v.lastMove) { target.v.disabled = target.v.lastMove; await this.say(target.name + '의 ' + J.eulreul(moveName(target.v.lastMove)) + ' 봉인했다!'); return true; }
+    if (f === 'UserEnduresFaintingThisTurn') {
+      const n = user.v.protectCount || 0;
+      if (Math.random() >= 1 / Math.pow(3, n)) { user.v.protectCount = 0; return false; }
+      user.v.protectCount = n + 1; user.v.endure = true; await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 버티기 태세에 들어갔다!'); return true; }
+    if (f === 'DisableTargetLastMoveUsed' && target.v.lastMove && target.v.lastMove !== 'STRUGGLE' && !target.v.disabled) { target.v.disabled = target.v.lastMove; target.v.disabledT = 4; await this.say(target.name + '의 ' + J.eulreul(moveName(target.v.lastMove)) + ' 봉인했다!'); return true; }
     if (f === 'CureUserPartyStatus') { Player.party.forEach(m => m.status = null); await this.say('동료의 상태 이상이 나았다!'); return true; }
-    if (f === 'UserMakeSubstitute') { if (user.mon.hp <= user.mon.maxhp / 4) return false; await this.damage(user, Math.floor(user.mon.maxhp / 4)); user.v.endure = true; await this.say(user.name + '의 대타가 나타났다!'); return true; }
+    // 대타출동: 최대 HP 1/4을 깎아 같은 양의 HP를 가진 대타를 세움 (예전엔 그 턴 버티기로만 처리)
+    if (f === 'UserMakeSubstitute') {
+      if (user.v.sub > 0) { await this.say(user.name + '의 대타는 이미 나와 있다!'); return true; }
+      const cost = Math.floor(user.mon.maxhp / 4);
+      if (user.mon.hp <= cost) { await this.say('그러나 대타를 만들기에는 체력이 부족했다!'); return true; }
+      await this.damage(user, cost); user.v.sub = cost; await this.say(user.name + '의 대타가 나타났다!'); return true;
+    }
     if (f === 'SwitchOutTargetStatusMove') { await this.forceSwitch(target); return true; }
     if (f === 'None' && md.p === 0) { await this.say('하지만 아무 일도 일어나지 않았다!'); return true; }
     if (/^Raise|^Lower/.test(f)) {
@@ -830,8 +879,8 @@ class Battle {
     await this.say('하지만 아무 일도 일어나지 않았다!');
     return true;
   }
-  async afterDamage(user, target, md, f, dealt) {
-    if (dealt > 0) await this.abContact(user, target, md);
+  async afterDamage(user, target, md, f, dealt, subHit) {
+    if (dealt > 0 && !subHit) await this.abContact(user, target, md);
     // 흡수
     if (/HealUserByHalfOfDamageDone/.test(f) && dealt > 0) { if (await this.heal(user, Math.max(1, Math.floor(dealt / 2)))) await this.say(target.name + '의 체력을 흡수했다!'); }
     if (/HealUserByThreeQuartersOfDamageDone/.test(f) && dealt > 0) { if (await this.heal(user, Math.max(1, Math.floor(dealt * 3 / 4)))) await this.say(target.name + '의 체력을 흡수했다!'); }
@@ -840,16 +889,17 @@ class Battle {
     if (/RecoilQuarterOfDamageDealt/.test(f)) recoil = dealt / 4;
     else if (/RecoilThirdOfDamageDealt/.test(f)) recoil = dealt / 3;
     else if (/RecoilHalfOfDamageDealt/.test(f)) recoil = dealt / 2;
-    if (md.f === undefined && md === MOVES.STRUGGLE) recoil = user.mon.maxhp / 4;
+    if (md === MOVES.STRUGGLE) recoil = user.mon.maxhp / 4;   // 발버둥: 최대 HP의 1/4
     if (['ROCKHEAD', 'MAGICGUARD'].includes(this.ab(user)) && md !== MOVES.STRUGGLE) recoil = 0;
     if (recoil > 0 && !user.mon.fainted) { await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 반동으로 데미지를 입었다!'); await this.damage(user, Math.max(1, Math.floor(recoil))); }
     if (/^UserFaintsExplosive|UserFaints/.test(f)) { await this.damage(user, user.mon.hp); }
     if (f === 'AttackAndSkipNextTurn') user.v.recharge = true;
-    if (/^BindTarget/.test(f) && !target.mon.fainted && !target.v.bound) { target.v.bound = 4 + rand(2); await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 조임을 당했다!'); }
+    if (/^BindTarget/.test(f) && !subHit && !target.mon.fainted && !target.v.bound) { target.v.bound = 4 + rand(2); await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 조임을 당했다!'); }
     if (/MultiTurnAttackConfuseUserAtEnd/.test(f) && chance(0.4)) await this.inflict(user, 'CONFUSE');
-    if (f === 'SwitchOutTargetDamagingMove' && dealt > 0 && !target.mon.fainted && !user.mon.fainted) { await this.forceSwitch(target); return; }
-    // 부가 효과
+    if (f === 'SwitchOutTargetDamagingMove' && dealt > 0 && !subHit && !target.mon.fainted && !user.mon.fainted) { await this.forceSwitch(target); return; }
+    // 부가 효과 (대타가 맞았으면 상대에게 거는 효과는 없음)
     if (target.mon.fainted && !/User/.test(f)) return;
+    if (subHit && !/^(Raise|Lower)User/.test(f)) return;
     let ch = md.ec > 0 ? md.ec / 100 : 1;
     if (this.ab(user) === 'SERENEGRACE') ch *= 2;
     if (this.ab(user) === 'SHEERFORCE' && md.ec > 0) ch = 0;
@@ -868,6 +918,11 @@ class Battle {
   }
   async endOfTurn() {
     await this.weatherEndTurn();
+    // 리플렉터·빛의장막 남은 턴 (그 편 포켓몬이 바뀌어도 이어짐)
+    for (const side of ['p', 'f']) for (const k of ['reflect', 'light']) {
+      const sc = this.screens[side];
+      if (sc[k] && --sc[k] === 0) await this.say((side === 'p' ? '우리 편' : '상대 편') + '의 ' + (k === 'reflect' ? '리플렉터' : '빛의장막') + '가 사라졌다!');
+    }
     for (const side of ['p', 'f']) {
       const b = this[side]; if (!b || b.mon.fainted) continue;
       if (b.dyna > 0 && b.dyna < 99 && --b.dyna === 0) await this.endDynamax(side);
@@ -877,7 +932,7 @@ class Battle {
     for (const side of ['p', 'f']) {
       const b = this[side]; if (!b || b.mon.fainted) continue;
       b.v.protect = false; b.v.endure = false; b.v.flinch = false;
-      if (b.v.screen) b.v.screen--;
+      if (b.v.disabledT && --b.v.disabledT === 0) { b.v.disabled = null; await this.say(b.name + '의 사슬묶기가 풀렸다!'); }
       const m = b.mon;
       if (this.ab(b) === 'MAGICGUARD') { if (b.v.seeded) b.v.seeded = false; continue; }
       if (this.ab(b) === 'POISONHEAL' && (m.status === 'PSN' || m.status === 'TOX')) { if (await this.heal(b, Math.floor(m.maxhp / 8))) await this.abPop(b, '독으로 체력을 회복했다!'); continue; }
@@ -900,7 +955,8 @@ class Battle {
     }
   }
   // 기절 처리. 배틀이 끝나면 true
-  async checkFaints() {
+  //   defer: 턴 도중 — 쓰러짐 연출·경험치·승패만 처리하고 다음 포켓몬은 턴이 끝난 뒤(원작 순서) 내보냄
+  async checkFaints(defer) {
     if (this.f && this.f.mon.fainted && this.boxes.f !== 'gone') {
       await this.faintAnim('f');
       await this.say(this.f.name + J.eunneun(this.f.name).slice(this.f.name.length) + ' 쓰러졌다!');
@@ -925,6 +981,8 @@ class Battle {
         this.result = 'lose';
         return true;
       }
+    }
+    if (!defer && this.p && this.p.mon.fainted) {
       const idx = await Game.open(new PartyScreen({ mode: 'battle', battle: this, forced: true }));
       const mon = Player.party[idx];
       this.p.reset();
@@ -939,6 +997,7 @@ class Battle {
         await this.trainerDefeated();
         return true;
       }
+      if (defer) return false;
       // 교체 여부 질문
       if (Player.options.battleShift !== false && Player.party.filter(m => !m.fainted).length > 1) {
         const yes = await askYesNoBattle(this, this.trainer.cls + ' ' + J.eunneun(this.trainer.name) + ' ' + J.eulreul(next.name) + ' 내보내려 하고 있다. 포켓몬을 교체하겠습니까?');
