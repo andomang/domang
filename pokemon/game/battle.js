@@ -542,6 +542,8 @@ class Battle {
     const side = user === this.p ? 'p' : 'f', tside = side === 'p' ? 'f' : 'p';
     let md = MOVES[moveId] || MOVES.STRUGGLE;
     const mon = user.mon;
+    // 나온 뒤 첫 행동인지 (Battler 는 나올 때마다 새로 만들어지므로 acted 도 그때 초기화됨) → 속이기·만나자마자·마룻바닥세워막기
+    const firstTurn = !user.acted; user.acted = true;
     user.v.flinchable = true; this._actor = user;
     // 행동 불능 체크
     if (mon.status === 'SLP') {
@@ -584,6 +586,8 @@ class Battle {
       return;
     }
     user.v.charging = null;
+    // 첫 턴에만 되는 기술: 예전엔 검사가 없어서 속이기를 매 턴 쓸 수 있었음
+    if (/IfNotUserFirstTurn|IfUserFirstTurn/.test(f) && !firstTurn) { await this.say('그러나 실패했다!'); return; }
     // 방어
     if (target.v.protect && md.tg !== 'User' && md.tg !== 'UserSide' && md.tg !== 'BothSides' && !/IgnoreProtections|RemoveProtections/.test(f)) {
       await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 공격으로부터 몸을 지켰다!');
