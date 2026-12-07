@@ -134,6 +134,10 @@
         .btn:hover { color: #fff; background: var(--red); border-color: var(--red); }
         .btn.line { color: var(--ink); background: transparent; border-color: var(--ink-3); font-weight: 500; }
         .btn.line:hover { color: var(--red); background: transparent; border-color: var(--red); }
+        .btn.small { height: 40px; padding: 0 16px; font-size: 14px; width: 100%; cursor: pointer; font-family: inherit; }
+        .btn.small:disabled { cursor: progress; background: var(--ink-3); border-color: var(--ink-3); }
+        .recheck p { margin: 6px 0 0; color: var(--ink-3); font-size: 12px; }
+        .recheck .err { color: var(--ink); font-size: 13px; }
         .err { margin: 12px 0 0; padding: 10px 14px; background: var(--red-wash); border: 1px solid var(--red); color: var(--ink); font-size: 14px; }
         .wait { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; min-height: 1.6em; }
         .scope { margin: 48px 0 0; border-top: 1px solid var(--rule); }
@@ -461,6 +465,27 @@
                     </div>
                     <p id="copied" aria-live="polite">30일 동안 이 주소로 다시 볼 수 있습니다.</p>
                 </div>
+                @* 다시 점검: 고친 뒤 새 결과를 받음 (10분 캐시를 건너뜀, 한 시간 횟수에 들어감) *@
+                <div class="recheck">
+                    <h3>고친 뒤에는</h3>
+                    @if (string.IsNullOrEmpty(Model.Member))
+                    {
+                        <a class="btn small" href="/signin?returnUrl=/xray">로그인하고 다시 점검</a>
+                    }
+                    else
+                    {
+                        <form method="post" id="recheck">
+                            <input type="hidden" name="Target" value="@rep.Url" />
+                            <input type="hidden" name="Fresh" value="true" />
+                            <button type="submit" class="btn small" id="recheck-go">다시 점검하기</button>
+                        </form>
+                    }
+                    <p id="recheck-wait" aria-live="polite">같은 주소를 지금 새로 점검합니다. 한 시간 @(XrayService.PerHour)곳 횟수에 들어갑니다.</p>
+                    @if (!string.IsNullOrEmpty(Model.Error))
+                    {
+                        <p class="err" role="alert">@Model.Error</p>
+                    }
+                </div>
                 <div>
                     <a class="again" href="/xray">다른 사이트 점검하기</a>
                 </div>
@@ -482,6 +507,14 @@
                     btn.disabled = true; btn.textContent = '점검 중…';
                     wait.textContent = '사이트를 읽는 중입니다. 보통 10초 안팎, 길면 45초까지 걸립니다.';
                     setInterval(function () { s++; wait.textContent = '사이트를 읽는 중입니다 · ' + s + '초 (최대 45초)'; }, 1000);
+                });
+            }
+            var re = document.getElementById('recheck');
+            if (re) {
+                re.addEventListener('submit', function () {
+                    var btn = document.getElementById('recheck-go'), wait = document.getElementById('recheck-wait'), s = 0;
+                    btn.disabled = true; btn.textContent = '점검 중…';
+                    setInterval(function () { s++; wait.textContent = '다시 읽는 중 · ' + s + '초 (최대 45초)'; }, 1000);
                 });
             }
             // 결과 링크 복사: 안 되는 브라우저면 글자를 선택해 두어 직접 복사하게 함

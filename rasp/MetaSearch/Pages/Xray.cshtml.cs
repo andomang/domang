@@ -12,6 +12,8 @@ public class XrayModel : PageModel
 
     /// <summary>입력한 주소 (폼)</summary>
     [BindProperty] public string Target { get; set; }
+    /// <summary>다시 점검 (true 면 10분 캐시를 건너뛰고 새로 점검)</summary>
+    [BindProperty] public bool Fresh { get; set; }
     /// <summary>점검 실패 문구 (사용자에게 그대로 보임)</summary>
     public string Error { get; private set; }
     /// <summary>로그인한 회원 아이디 (없으면 null → 점검 대신 로그인 안내)</summary>
@@ -33,9 +35,16 @@ public class XrayModel : PageModel
         try
         {
             // 횟수 제한은 회원 기준 (IP 를 바꿔도 한 시간 5곳)
-            string id = await _xray.ScanAsync(Target, "member:" + Member, HttpContext.RequestAborted);
+            string id = await _xray.ScanAsync(Target, "member:" + Member, Fresh, HttpContext.RequestAborted);
             return Redirect("/xray/" + id);   // 새로고침해도 다시 점검하지 않게 결과 주소로 넘김
         }
-        catch (XrayException e) { Error = e.Message; return Page(); }
+        catch (XrayException e)
+        {
+            Error = e.Message;
+            // 결과 화면에서 다시 점검하다 실패하면 그 결과를 그대로 두고 오류만 보여 줌
+            var id = RouteData.Values["id"] as string;
+            if (id != null) Result = _xray.Get(id);
+            return Page();
+        }
     }
 }

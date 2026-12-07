@@ -91,7 +91,7 @@ public class XrayService
     }
 
     /// <summary>점검하고 결과 번호를 돌려줌. 사용자에게 보일 실패는 XrayException</summary>
-    public async Task<string> ScanAsync(string input, string who, CancellationToken ct)
+    public async Task<string> ScanAsync(string input, string who, bool fresh, CancellationToken ct)
     {
         string ih = Hash(who);   // who = 회수 제한 기준 (회원 아이디)
         // 시도 횟수 (실패 포함) — 메모리에만, 한 시간 지난 기록은 버림
@@ -107,7 +107,8 @@ public class XrayService
         {
             Ensure(c); Clean(c);
             // 같은 주소를 10분 안에 누가 점검했으면 그 결과를 그대로 보여 줌 (대상 사이트·이 서버 부담 줄임)
-            var cached = c.ExecuteScalar<string>("SELECT id FROM xray_scans WHERE url = @url AND created > now() - interval '10 minutes' ORDER BY created DESC LIMIT 1", new { url });
+            // 단, '다시 점검'(fresh)은 고친 결과를 보려는 것이라 캐시를 쓰지 않음 (대신 한 시간 횟수에 들어감)
+            var cached = fresh ? null : c.ExecuteScalar<string>("SELECT id FROM xray_scans WHERE url = @url AND created > now() - interval '10 minutes' ORDER BY created DESC LIMIT 1", new { url });
             if (cached != null) return cached;
             int n = c.ExecuteScalar<int>("SELECT count(*) FROM xray_scans WHERE ip_hash = @ih AND created > now() - interval '1 hour'", new { ih });
             if (n >= PerHour) throw new XrayException($"한 시간에 {PerHour}곳까지 새로 점검할 수 있습니다. 잠시 뒤 다시 해 주세요.");
