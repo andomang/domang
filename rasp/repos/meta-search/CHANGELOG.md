@@ -2,6 +2,11 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.9.1 — 2026-12-08
+
+- `/api/admin/members`: created_at·last_login 을 `::timestamptz AT TIME ZONE 'Asia/Seoul'` 로 한국 시간으로 바꿔 내보냄 (DB 가 UTC 라 9시간 이르게 보였음)
+- 개발 노트 추가: `Notes/astera-move-engine.html` (포켓몬 배틀 기술 엔진)
+
 ## 2.9.0 — 2026-12-08
 
 - 로그인 유지 쿠키를 `Services/AutoLogin.cs` 하나로 정리 (30일, 복원할 때마다 연장). 사이트 로그인·게임 로그인·회원가입·카카오/네이버 로그인 모두 발급하고, 게임의 `/api/pokemon/me` 에서도 복원

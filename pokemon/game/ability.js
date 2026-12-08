@@ -31,7 +31,8 @@ const AB_TYPE_IMMUNE = { LEVITATE: ['GROUND'], FLASHFIRE: ['FIRE'], WATERABSORB:
 const AB_STATUS_IMMUNE = { IMMUNITY: ['PSN', 'TOX'], LIMBER: ['PAR'], INSOMNIA: ['SLP'], VITALSPIRIT: ['SLP'], SWEETVEIL: ['SLP'], WATERVEIL: ['BRN'], WATERBUBBLE: ['BRN'], MAGMAARMOR: ['FRZ'], OWNTEMPO: ['CONFUSE'], INNERFOCUS: ['FLINCH'], PURIFYINGSALT: ['PSN', 'TOX', 'PAR', 'SLP', 'BRN', 'FRZ'], COMATOSE: ['PSN', 'TOX', 'PAR', 'SLP', 'BRN', 'FRZ'] };
 const PINCH = { BLAZE: 'FIRE', TORRENT: 'WATER', OVERGROW: 'GRASS', SWARM: 'BUG' };
 Object.assign(Battle.prototype, {
-  ab(b) { return b && b.mon && !b.mon.fainted ? b.mon.ability : null; },
+  // 지금 특성: 위액·특성없애기류(v.abilNull)면 없음, 스킬스왑·동료만들기 등으로 바뀌었으면 그 특성(v.abil)
+  ab(b) { return b && b.mon && !b.mon.fainted && !(b.v && b.v.abilNull) ? ((b.v && b.v.abil) || b.mon.ability) : null; },
   async abPop(b, extra) {
     const t = '[' + b.name + '의 ' + abilityName(b.mon.ability) + ']' + (extra ? ' ' + extra : '');
     await this.say(t, !!extra);
@@ -40,7 +41,7 @@ Object.assign(Battle.prototype, {
     const b = this[side], o = this[side === 'p' ? 'f' : 'p'], a = this.ab(b);
     if (!a) return;
     if (a === 'INTIMIDATE' && o && !o.mon.fainted) { await this.abPop(b); this._actor = b; await this.changeStages(o, ['atk'], -1, false); this._actor = null; }
-    const wx = { DRIZZLE: 'RAIN', DROUGHT: 'SUN', SANDSTREAM: 'SAND', SNOWWARNING: 'HAIL', ORICHALCUMPULSE: 'SUN' }[a];
+    const wx = { DRIZZLE: 'RAIN', DROUGHT: 'SUN', SANDSTREAM: 'SAND', SNOWWARNING: 'SNOW', ORICHALCUMPULSE: 'SUN' }[a];
     if (wx && !(this.weather && this.weather.type === wx)) { await this.abPop(b); await this.setWeather(wx); }
     if (a === 'PRESSURE') await this.abPop(b, J.eunneun(b.name) + ' 프레셔를 발산하고 있다!');
     if (a === 'UNNERVE') await this.abPop(b, '상대는 긴장해서 나무열매를 먹을 수 없게 되었다!');
@@ -110,7 +111,7 @@ Object.assign(Battle.prototype, {
     if (a === 'SWIFTSWIM' && /RAIN/.test(w || '')) return 2;
     if (a === 'CHLOROPHYLL' && /SUN/.test(w || '')) return 2;
     if (a === 'SANDRUSH' && w === 'SAND') return 2;
-    if (a === 'SLUSHRUSH' && w === 'HAIL') return 2;
+    if (a === 'SLUSHRUSH' && (w === 'HAIL' || w === 'SNOW')) return 2;
     if (a === 'QUICKFEET' && b.mon.status) return 1.5;
     if (a === 'UNBURDEN' && b.v.unburden) return 2;
     return 1;
@@ -122,14 +123,14 @@ Object.assign(Battle.prototype, {
     const st = { STATIC: 'PAR', FLAMEBODY: 'BRN', POISONPOINT: 'PSN', EFFECTSPORE: pick(['PSN', 'PAR', 'SLP']) }[a];
     if (st && chance(0.3) && !user.mon.status) { await this.abPop(target); await this.inflict(user, st); }
     // 헤롱헤롱바디: 성별이 서로 다를 때만 (예전엔 같은 성별·무성에게도 발동)
-    if (a === 'CUTECHARM' && this.oppositeGender(user, target) && chance(0.3)) { await this.abPop(target); await this.inflict(user, 'CONFUSE'); }
+    if (a === 'CUTECHARM' && this.oppositeGender(user, target) && chance(0.3) && !user.v.attract) { await this.abPop(target); const sv = this._actor; this._actor = target; await this.inflict(user, 'ATTRACT'); this._actor = sv; }   // 헤롱헤롱바디: 원작은 헤롱헤롱
     if (a === 'GOOEY' || a === 'TANGLINGHAIR') { await this.abPop(target); await this.changeStages(user, ['spe'], -1, true); }
   },
   async abEndTurn(b) {
     const a = this.ab(b), m = b.mon; if (!a) return;
     if (a === 'SPEEDBOOST' && b.st.spe < 6) { await this.abPop(b); await this.changeStages(b, ['spe'], 1); }
     if (a === 'MOODY') { await this.abPop(b); const k = pick(['atk', 'def', 'spa', 'spd', 'spe']); await this.changeStages(b, [k], 2, true); }
-    if ((a === 'RAINDISH' && /RAIN/.test(this.weather && this.weather.type || '')) || (a === 'ICEBODY' && this.weather && this.weather.type === 'HAIL')) { if (await this.heal(b, Math.floor(m.maxhp / 16))) await this.abPop(b, '체력을 조금 회복했다.'); }
+    if ((a === 'RAINDISH' && /RAIN/.test(this.weather && this.weather.type || '')) || (a === 'ICEBODY' && this.isHail())) { if (await this.heal(b, Math.floor(m.maxhp / 16))) await this.abPop(b, '체력을 조금 회복했다.'); }
     if (a === 'SHEDSKIN' && m.status && chance(0.33)) { m.status = null; await this.abPop(b, '상태 이상이 나았다!'); }
     if (a === 'HYDRATION' && m.status && /RAIN/.test(this.weather && this.weather.type || '')) { m.status = null; await this.abPop(b, '상태 이상이 나았다!'); }
   },

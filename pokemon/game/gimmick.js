@@ -13,11 +13,11 @@ const MAX_EFFECT = {
   MAXSTRIKE: ['foe', ['spe'], -1], MAXKNUCKLE: ['self', ['atk'], 1], MAXAIRSTREAM: ['self', ['spe'], 1], MAXOOZE: ['self', ['spa'], 1],
   MAXQUAKE: ['self', ['spd'], 1], MAXSTEELSPIKE: ['self', ['def'], 1], MAXFLUTTERBY: ['foe', ['spa'], -1], MAXPHANTASM: ['foe', ['def'], -1],
   MAXWYRMWIND: ['foe', ['atk'], -1], MAXDARKNESS: ['foe', ['spd'], -1], MAXFLARE: ['weather', 'SUN'], MAXGEYSER: ['weather', 'RAIN'],
-  MAXROCKFALL: ['weather', 'SAND'], MAXHAILSTORM: ['weather', 'HAIL'], MAXOVERGROWTH: ['heal'], MAXLIGHTNING: ['heal'], MAXMINDSTORM: ['heal'], MAXSTARFALL: ['heal']
+  MAXROCKFALL: ['weather', 'SAND'], MAXHAILSTORM: ['weather', 'HAIL'], MAXOVERGROWTH: ['terrain', 'GRASSY'], MAXLIGHTNING: ['terrain', 'ELECTRIC'], MAXMINDSTORM: ['terrain', 'PSYCHIC'], MAXSTARFALL: ['terrain', 'MISTY']   // 원작: 다이그래스·다이썬더·다이사이코·다이페어리는 필드를 깖
 };
-const WEATHER_NAME = { SUN: '햇살이 강해졌다!', RAIN: '비가 내리기 시작했다!', SAND: '모래바람이 불기 시작했다!', HAIL: '싸라기눈이 내리기 시작했다!', HSUN: '햇살이 아주 강해졌다!', HRAIN: '강한 비가 내리기 시작했다!' };
-const WEATHER_END = { SUN: '햇살이 약해졌다.', RAIN: '비가 그쳤다.', SAND: '모래바람이 가라앉았다.', HAIL: '싸라기눈이 그쳤다.' };
-const WEATHER_IMG = { RAIN: 'rain_1', HRAIN: 'rain_2', SAND: 'sandstorm_1', HAIL: 'hail_1' };
+const WEATHER_NAME = { SUN: '햇살이 강해졌다!', RAIN: '비가 내리기 시작했다!', SAND: '모래바람이 불기 시작했다!', HAIL: '싸라기눈이 내리기 시작했다!', SNOW: '눈이 내리기 시작했다!', HSUN: '햇살이 아주 강해졌다!', HRAIN: '강한 비가 내리기 시작했다!' };
+const WEATHER_END = { SUN: '햇살이 약해졌다.', RAIN: '비가 그쳤다.', SAND: '모래바람이 가라앉았다.', HAIL: '싸라기눈이 그쳤다.', SNOW: '눈이 그쳤다.' };
+const WEATHER_IMG = { RAIN: 'rain_1', HRAIN: 'rain_2', SAND: 'sandstorm_1', HAIL: 'hail_1', SNOW: 'hail_1' };
 
 const MAX_KO = { MAXSTRIKE: '다이어택', MAXKNUCKLE: '다이너클', MAXAIRSTREAM: '다이제트', MAXOOZE: '다이애시드', MAXQUAKE: '다이어스', MAXROCKFALL: '다이록', MAXFLUTTERBY: '다이웜', MAXPHANTASM: '다이할로우', MAXSTEELSPIKE: '다이스틸', MAXFLARE: '다이번', MAXGEYSER: '다이스트림', MAXOVERGROWTH: '다이그래스', MAXLIGHTNING: '다이썬더', MAXMINDSTORM: '다이사이코', MAXHAILSTORM: '다이아이스', MAXWYRMWIND: '다이드라군', MAXDARKNESS: '다이아크', MAXSTARFALL: '다이페어리', MAXGUARD: '다이월',
   GMAXWILDFIRE: '거다이옥염', GMAXVINELASH: '거다이편달', GMAXCANNONADE: '거다이포격', GMAXVOLTCRASH: '거다이만뢰', GMAXGOLDRUSH: '거다이금화', GMAXBEFUDDLE: '거다이혼란', GMAXMALODOR: '거다이악취', GMAXFINALE: '거다이케이크', GMAXRESONANCE: '거다이선율', GMAXWINDRAGE: '거다이풍격', GMAXSTEELSURGE: '거다이강철', GMAXSTONESURGE: '거다이암석', GMAXREPLENISH: '거다이농사', GMAXCHISTRIKE: '거다이회심격', GMAXONEBLOW: '거다이일격', GMAXRAPIDFLOW: '거다이연격', GMAXDEPLETION: '거다이감쇠', GMAXGRAVITAS: '거다이천도', GMAXTERROR: '거다이영그림자', GMAXSNOOZE: '거다이하품', GMAXMELTDOWN: '거다이용해', GMAXFOAMBURST: '거다이거품', GMAXCENTIFERNO: '거다이백화', GMAXSANDBLAST: '거다이사진', GMAXCUDDLE: '거다이포옹', GMAXSMITE: '거다이천벌', GMAXSWEETNESS: '거다이감로', GMAXTARTNESS: '거다이산격', GMAXSTUNSHOCK: '거다이감전', GMAXHYDROSNIPE: '거다이저격', GMAXFIREBALL: '거다이화염구', GMAXDRUMSOLO: '거다이난타', GMAXVOLCALITH: '거다이분석' };
@@ -63,9 +63,14 @@ Object.assign(Battle.prototype, {
     if (!u.tera && Bag.count('TERAORB')) out.push('tera');
     return out;
   },
+  // 지금 타입: 테라스탈 > 타입을 바꾸는 기술(v.types: 플라스마프랑켄·속이기 등) > 원래 타입
+  //   날개쉬기를 쓴 턴은 비행 타입이 빠지고, 핼러윈·숲의저주는 타입을 하나 더함(v.addType)
   types(b) {
     if (b.mon.teraOn && b.mon.tera !== 'STELLAR') return [b.mon.tera];
-    return b.mon.types;
+    let t = (b.v && b.v.types) || b.mon.types;
+    if (b.v && b.v.roost) { t = t.filter(x => x !== 'FLYING'); if (!t.length) t = ['NORMAL']; }
+    if (b.v && b.v.addType && !t.includes(b.v.addType)) t = t.concat(b.v.addType);
+    return t;
   },
   stab(b, type) {
     const m = b.mon, orig = m.types.includes(type);
@@ -73,7 +78,7 @@ Object.assign(Battle.prototype, {
       if (m.tera === 'STELLAR') return orig ? 2 : 1.2;
       if (m.tera === type) return orig ? 2 : 1.5;
     }
-    if (orig && m.ability === 'ADAPTABILITY') return 2;
+    if (orig && this.ab(b) === 'ADAPTABILITY') return 2;
     return orig ? 1.5 : 1;
   },
   async applyGimmick(side, g) {
@@ -154,6 +159,8 @@ Object.assign(Battle.prototype, {
   // 원시회귀 / 등장 시 효과
   async onEntry(side) {
     const b = this[side], m = b.mon;
+    await this.entryEffects(side);   // 바닥 함정·치유소원 (moves.js)
+    if (m.fainted) return;
     const primal = { KYOGRE: ['BLUEORB', 'HRAIN'], GROUDON: ['REDORB', 'HSUN'] }[m.species];
     if (primal && (m.item === primal[0] || (side === 'f' && this.o.primal))) {
       const key = Object.keys(SPECIES).find(k => SPECIES[k].base === m.species && SPECIES[k].form === 1);
@@ -176,7 +183,7 @@ Object.assign(Battle.prototype, {
   },
   drawWeather(ctx) {
     const w = this.weather && this.weather.type; if (!w) return;
-    const tint = { SUN: 'rgba(255,200,60,0.15)', HSUN: 'rgba(255,120,20,0.25)', RAIN: 'rgba(40,60,140,0.18)', HRAIN: 'rgba(20,30,110,0.3)', SAND: 'rgba(180,140,60,0.25)', HAIL: 'rgba(220,240,255,0.2)' }[w];
+    const tint = { SUN: 'rgba(255,200,60,0.15)', HSUN: 'rgba(255,120,20,0.25)', RAIN: 'rgba(40,60,140,0.18)', HRAIN: 'rgba(20,30,110,0.3)', SAND: 'rgba(180,140,60,0.25)', HAIL: 'rgba(220,240,255,0.2)', SNOW: 'rgba(220,240,255,0.2)' }[w];
     ctx.fillStyle = tint; ctx.fillRect(0, 0, 512, 288);
     const im = WEATHER_IMG[w] && img('Graphics/Weather/' + WEATHER_IMG[w] + '.png');
     if (im) {
@@ -190,6 +197,7 @@ Object.assign(Battle.prototype, {
     if (e[0] === 'self' && !user.mon.fainted) await this.changeStages(user, e[1], e[2], true);
     if (e[0] === 'foe' && !target.mon.fainted) await this.changeStages(target, e[1], e[2], true);
     if (e[0] === 'weather') await this.setWeather(e[1]);
+    if (e[0] === 'terrain') await this.setTerrain(e[1]);
     if (e[0] === 'heal' && !user.mon.fainted) { if (await this.heal(user, Math.floor(user.mon.maxhp / 8))) await this.say(user.name + '의 체력이 조금 회복되었다!'); }
     if (key.startsWith('GMAX') && !target.mon.fainted) { await this.say(target.name + J.eunneun(target.name).slice(target.name.length) + ' 거다이맥스의 여파에 휘말렸다!'); await this.damage(target, Math.max(1, Math.floor(target.mon.maxhp / 8))); }
   },

@@ -183,9 +183,9 @@ function darkInParty(self) { return Player.party.some(m => m !== self && !m.fain
 {
   const B = Battle.prototype;
   const _use = B.useMove;
-  B.useMove = function (user, target, moveId, slot) {
-    if (user === this.p && user.mon && moveId) { const x = user.mon.evoRec(); x.uses = x.uses || {}; x.uses[moveId] = (x.uses[moveId] || 0) + 1; }
-    return _use.call(this, user, target, moveId, slot);
+  B.useMove = function (user, target, moveId, slot, opt) {
+    if (user === this.p && !(opt && opt.called) && user.mon && moveId) { const x = user.mon.evoRec(); x.uses = x.uses || {}; x.uses[moveId] = (x.uses[moveId] || 0) + 1; }
+    return _use.call(this, user, target, moveId, slot, opt);   // opt: 불려 나온 기술·되받아치기 표시 (moves.js)
   };
   const _calc = B.calcDamage;
   B.calcDamage = function (user, target, md, f) {

@@ -289,7 +289,7 @@ function sigMoveType(mon, moveId) {
   return mon.data.t[0];   // 아르세우스·실버디: 지금 폼의 타입
 }
 const _formsUseMove = Battle.prototype.useMove;
-Battle.prototype.useMove = async function (user, target, moveId, slot) {
+Battle.prototype.useMove = async function (user, target, moveId, slot, opt) {
   const m = user.mon, md = MOVES[moveId];
   // 킬가르도: 공격하면 블레이드폼, 킹실드를 쓰면 실드폼
   if (this.ab(user) === 'STANCECHANGE' && md && !user.dyna) {
@@ -300,7 +300,7 @@ Battle.prototype.useMove = async function (user, target, moveId, slot) {
   const st = sigMoveType(m, moveId), oldT = md && md.t;
   if (st && md) md.t = st;
   const tgtAlive = target && !target.mon.fainted;
-  try { await _formsUseMove.call(this, user, target, moveId, slot); }
+  try { await _formsUseMove.call(this, user, target, moveId, slot, opt); }   // opt 는 moves.js 의 불려 나온 기술 표시
   finally { if (st && md) md.t = oldT; }
   if (m.fainted) return;
   // 메로엣타: 옛노래를 쓰면 보이스폼 ↔ 스텝폼
@@ -387,7 +387,7 @@ Object.assign(Battle.prototype, {
     }
     if (a === 'FORECAST' && baseSp(m.species) === 'CASTFORM') {
       const w = this.weather && this.weather.type;
-      const key = /SUN/.test(w || '') ? 'CASTFORM_1' : /RAIN/.test(w || '') ? 'CASTFORM_2' : w === 'HAIL' ? 'CASTFORM_3' : 'CASTFORM';
+      const key = /SUN/.test(w || '') ? 'CASTFORM_1' : /RAIN/.test(w || '') ? 'CASTFORM_2' : (w === 'HAIL' || w === 'SNOW') ? 'CASTFORM_3' : 'CASTFORM';
       if (m.species !== key) await this.formShift(b, key, '[' + b.name + '의 기분파] 날씨에 맞춰 모습이 바뀌었다!');
     }
     if (a === 'HUNGERSWITCH' && !entry && baseSp(m.species) === 'MORPEKO') await this.formShift(b, m.species === 'MORPEKO' ? 'MORPEKO_1' : 'MORPEKO', '[' + b.name + '의 꼬르륵스위치] ' + (m.species === 'MORPEKO' ? '배고파서 배고픈 모양이 되었다!' : '배부른 모양으로 돌아왔다!'));

@@ -3,6 +3,16 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.0.0 — 2026-12-08
+
+- 새 파일 `game/moves.js` (battle.js 바로 다음에 불러옴): 효과 코드별 훅 표 `MOVE_FX` (fail·charge·acc·power·type·cat·hits·dmg·mod·status·after·before·skipDamage·preTurn·lockStart·pivot·counter·ohko 등)로 509종 코드 전부 처리. 이번에 동작이 바뀐 기술은 domang 변경 기록 1.21.0 에 분류별로 적음
+- Battle 의 chooseAction·foeChooseMove·doTurn·useMove·calcDamage·statusEffect·afterDamage·endOfTurn 을 moves.js 로 옮겨 다시 씀 (battle.js 에서 옛 메서드 삭제). useMove(user, target, id, slot, opt{called,bounced,pursuit}) — forms.js·evolution.js 래퍼도 opt 를 넘김
+- 새 상태: `moveStateInit()` — turnNo, field(terrain·trickRoom·gravity·wonder·magic·mud·water·fairyLock·ionDeluge), sf[p/f](바닥 설치·순풍·신비의부적·흰안개·행운주문·소원·미래예지·가드류), faintTurn, itemSnap/keepItem. Battler.tt(이번 턴 기록), Battler.restore()(변신·흉내내기 되돌림)
+- battle.js: inflict 에 ATTRACT(헤롱헤롱)·신비의부적·미스트/일렉트릭필드·소란, changeStages 에 흰안개·tt.statUp/statDown, damage 에 tt.hurt, checkFaints 에 faintTurn·나오자마자 함정에 쓰러지는 경우, finish 에 도구 되돌리기·고양이돈받기, 해피타임 상금 2배
+- gimmick.js: onEntry 첫 단계로 entryEffects(바닥 함정·치유소원), types() 가 v.types·날개쉬기·v.addType 반영, SNOW 날씨, 다이맥스 기술 4종이 필드 설치
+- ability.js: ab() 가 v.abilNull·v.abil 반영, CUTECHARM → ATTRACT, SNOWWARNING → SNOW, 눈치우기·아이스바디가 눈에서도
+- 검사: 브라우저 없이 게임 스크립트를 불러 기술 920개 × (야생·트레이너·상대 사용) 3턴씩 실행, 2,763회 오류 0
+
 ## 1.9.1 — 2026-12-08
 
 - Battle.parseStatCode: (Raise|Lower)(User|Target)<스탯들><숫자> 구간을 여러 번 읽어 배열로 반환하고 뒤에 붙은 다른 효과 이름은 무시. 예전엔 숫자로 끝나는 단순 코드만 읽어서 웅크리기(…CurlUpUser)·껍질깨기 등이 "공격 +1" 대체 처리로 빠졌음. applyStatCode 로 적용, IfTargetFaints(마지막 일격)·IfCanAttract(유혹)·LoseHalf/ThirdOfTotalHP(체력 소모) 조건 처리. 상태이상이 같이 붙은 뽐내기류는 기존 상태이상 분기로

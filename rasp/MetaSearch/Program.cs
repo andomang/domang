@@ -1263,8 +1263,10 @@ app.MapGet("/api/admin/members", (HttpContext ctx, DbService db) =>
     var list = Dapper.SqlMapper.Query(conn,
         @"SELECT userid, nickname, name, email, status,
                  COALESCE(last_ip, '') AS last_ip,
-                 COALESCE(created_at, NOW()) AS created_at,
-                 COALESCE(last_login, NOW()) AS last_login,
+                 -- 서버(DB) 시간은 UTC 라서 한국 시간으로 바꿔 보여 줌 (예전엔 UTC 그대로 나와 9시간 이르게 보였음)
+                 -- ::timestamptz 는 시간대 없는 칼럼이면 DB 시간대(UTC)로 읽고, 있는 칼럼이면 그대로라 둘 다 맞음
+                 (COALESCE(created_at, NOW())::timestamptz AT TIME ZONE 'Asia/Seoul') AS created_at,
+                 (COALESCE(last_login, NOW())::timestamptz AT TIME ZONE 'Asia/Seoul') AS last_login,
                  COALESCE(isadmin, 0) AS isadmin
           FROM members ORDER BY created_at DESC");
 
