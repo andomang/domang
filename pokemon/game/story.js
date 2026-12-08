@@ -439,9 +439,9 @@ MAPS.LEAGUE.specials = (MAPS.LEAGUE.specials || []).concat([{ id: 'tower_master'
   d.specials.push({ id: 'origin_crystal', x: hx, y: hy - 4, sprite: 'Graphics/Characters/Followers/TERAPAGOS.png', follower: true, aura: '#a0f0ff', script: 'terapagosAltar', cond: () => !Player.caught.TERAPAGOS && Flags.has('origin_done') });
 }
 // 9번도로 화산지대: 균열단이 깨운 대지의 왕 (배지 7개, 서쪽 입구 근처를 지나면 한 번)
-MAPS.R9.triggers = (MAPS.R9.triggers || []).concat([{ x: 3, y: 0, w: 1, h: MAPS.R9.h || 30, cond: () => Player.badges.length >= 7 && !Flags.has('groudon_wake'), run: 'groudonWake' }]);
+MAPS.R9.triggers = (MAPS.R9.triggers || []).concat([{ x: 3, y: 0, w: 1, h: MAPS.R9.h || 30, cond: () => Player.badges.length >= 7 && !Flags.has('groudon_wake') && !Flags.has('legend_GROUDON'), run: 'groudonWake' }]);
 // 8번도로 산호해안: 깨어난 바다의 왕 (배지 6개, 북쪽·남쪽 입구 근처 가로줄을 지나면 한 번)
-MAPS.R8.triggers = (MAPS.R8.triggers || []).concat([3, (MAPS.R8.h || 50) - 4].map(y => ({ x: 0, y, w: MAPS.R8.w || 32, h: 1, cond: () => Player.badges.length >= 6 && !Flags.has('kyogre_wake'), run: 'kyogreWake' })));
+MAPS.R8.triggers = (MAPS.R8.triggers || []).concat([3, (MAPS.R8.h || 50) - 4].map(y => ({ x: 0, y, w: MAPS.R8.w || 32, h: 1, cond: () => Player.badges.length >= 6 && !Flags.has('kyogre_wake') && !Flags.has('legend_KYOGRE'), run: 'kyogreWake' })));
 // 라이벌 3차전 (바위산마을 북쪽)
 MAPS.PEAK.triggers = [{ x: MAPS.PEAK._cx - 1, y: 3, w: 4, h: 1, cond: () => Flags.has('rival2') && !Flags.has('rival3') && Player.badges.length >= 4, run: 'rival3' }];
 // 메가링 조수 (불씨마을 센터 앞), 각 마을 연구원/주민
@@ -673,7 +673,7 @@ Object.assign(SCRIPTS, {
     w.chars.push(g);
     await emote(g, '!');
     P.dir = g.dir === 'left' ? 'right' : 'up';
-    await say(['꼬, 꼬마?! 여기까지 쫓아온 거야?!','보스가 동쪽 "시원의 길"에서 결정을 깨우기 시작했거든.', '그 기운이 땅속까지 퍼져서... 바다의 왕에 이어 화산 아래 잠들어 있던 "대지의 왕"까지 눈을 떴다고!', '이, 이건 우리도 감당 못 해! 난 도망칠 거야!'], { speaker: VILLAIN + ' 조무래기' });
+    await say(['꼬, 꼬마?! 여기까지 쫓아온 거야?!','보스가 동쪽 "시원의 길"에서 결정을 깨우기 시작했거든.', '그 기운이 땅속까지 퍼져서... ' + (Flags.has('kyogre_wake') ? '바다의 왕에 이어 화산 아래 잠들어 있던 "대지의 왕"까지' : '화산 아래 잠들어 있던 "대지의 왕"이') + ' 눈을 떴다고!', '이, 이건 우리도 감당 못 해! 난 도망칠 거야!'], { speaker: VILLAIN + ' 조무래기' });
     await walkSteps(g, g.dir === 'left' ? 'right' : 'up', 4, 4);
     w.chars.splice(w.chars.indexOf(g), 1);
     if (Bag.count('REDORB') || Player.party.some(m => m.item === 'REDORB')) await say('가방 속 붉은 구슬이 뜨겁게 빛나고 있다...!\n화산 깊은 곳의 무언가에 반응하는 것 같다.');

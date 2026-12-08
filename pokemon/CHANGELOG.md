@@ -3,6 +3,10 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.2.1 — 2026-12-09
+
+- 기존 기록 대응: R8·R9 트리거 조건에 `!Flags.has('legend_KYOGRE')` / `!Flags.has('legend_GROUDON')` 추가 (균열 지대에서 잡으면 남는 플래그, 처음부터 있던 것). 그란돈 장면의 "바다의 왕에 이어"는 `kyogre_wake` 가 있을 때만
+
 ## 2.2.0 — 2026-12-09
 
 - 스토리 전설 가이오가 (`story.js`): `LEGENDS` 의 KYOGRE 를 RIFT_SEA Lv.70(쪽빛 구슬 필요·강제 원시회귀) → R8 Lv.53(`kyogre_wake` 플래그, 그 전엔 숨김, 강제 원시회귀 없음)으로 옮김. R8 북쪽(y=3)·남쪽(y=h-4) 가로줄 트리거(배지 6개) → `SCRIPTS.kyogreWake`: 폭우 연출, 낚시꾼이 균열단과 쪽빛 구슬 이야기를 하고 떠남, 쪽빛 구슬이 있으면 반응 문구. 플래그를 먼저 세움. 균열 지대: 태고의 바다에는 이제 필드 전설이 없음
