@@ -109,6 +109,7 @@ const Panel = {
       '<label>효과음 <input type="range" id="p-se" min="0" max="10" value="' + Math.round(Audio2.seVol * 10) + '"></label>' +
       '<label>텍스트 속도 <select id="p-ts">' + ['느림', '보통', '빠름'].map((n, i) => '<option value="' + i + '"' + ((o.textSpeed ?? 1) === i ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<label class="chk"><input type="checkbox" id="p-auto"' + (o.autoBattleText ? ' checked' : '') + '> 전투 메시지 자동 넘김</label>' +
+      '<label class="chk"><input type="checkbox" id="p-runtog"' + (o.runToggle ? ' checked' : '') + '> 달리기 키를 눌러서 켜고 끄기 (PC Shift)</label>' +
       '<label class="chk"><input type="checkbox" id="p-follow"' + (o.follower !== false ? ' checked' : '') + '> 동료 포켓몬 함께 걷기</label>' +
       '<label class="chk"><input type="checkbox" id="p-dn"' + (o.dayNight !== false ? ' checked' : '') + '> 낮/밤 연출</label>' +
       '<label class="chk"><input type="checkbox" id="p-vib"' + (o.vibrate !== false ? ' checked' : '') + '> 버튼 진동 (모바일)</label>' +
@@ -147,6 +148,7 @@ const Panel = {
     on('p-bgm', 'input', e => { Audio2.setVol(e.target.value / 10); Player.options.bgmVol = Audio2.vol; SaveSys.saveOptions(); });
     on('p-se', 'input', e => { Audio2.seVol = e.target.value / 10; Player.options.seVol = Audio2.seVol; SaveSys.saveOptions(); });
     on('p-ts', 'change', e => { Player.options.textSpeed = +e.target.value; SaveSys.saveOptions(); });
+    on('p-runtog', 'change', e => { Player.options.runToggle = e.target.checked; Input.held.run = false; SaveSys.saveOptions(); });
     on('p-auto', 'change', e => { Player.options.autoBattleText = e.target.checked; SaveSys.saveOptions(); });
     on('p-follow', 'change', e => { Player.options.follower = e.target.checked; SaveSys.saveOptions(); if (Game.world) Game.world.setupFollower(true); });
     on('p-dn', 'change', e => { Player.options.dayNight = e.target.checked; SaveSys.saveOptions(); });

@@ -3,6 +3,16 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 1.9.1 — 2026-12-08
+
+- Battle.parseStatCode: (Raise|Lower)(User|Target)<스탯들><숫자> 구간을 여러 번 읽어 배열로 반환하고 뒤에 붙은 다른 효과 이름은 무시. 예전엔 숫자로 끝나는 단순 코드만 읽어서 웅크리기(…CurlUpUser)·껍질깨기 등이 "공격 +1" 대체 처리로 빠졌음. applyStatCode 로 적용, IfTargetFaints(마지막 일격)·IfCanAttract(유혹)·LoseHalf/ThirdOfTotalHP(체력 소모) 조건 처리. 상태이상이 같이 붙은 뽐내기류는 기존 상태이상 분기로
+- afterDamage: LowerUserDefSpDef1 를 따로 한 번 더 적용하던 줄 삭제 (인파이트 2랭크 하락)
+- TwoTurnAttackOneTurnInSun: 날씨 SUN/HSUN 이면 모으는 턴 없이 발사
+- CUTECHARM: Battle.oppositeGender 로 성별이 다를 때만
+- places.js decorateRoom: 없는 변수 mode 참조로 ReferenceError → 실내 장식이 통째로 빠지던 문제
+- 옵션 runToggle: Shift keydown 마다 Input.held.run 토글, keyup 무시 (ui.js 설정창·panel.js)
+- magmaGate: 빠진 배지 목록 표시
+
 ## 1.9.0 — 2026-12-08
 
 - 빙판 미끄러짐: onStepEnd 에서 지형 태그 12(빙판)면 World.slide() 로 같은 방향 한 칸 더 (벽·사람·문·출구·맵 끝이면 멈춤). 속도 4, Char.sliding 이면 걷는 모션 대신 0번 프레임. 미끄러지는 중엔 조우·트레이너 판정 건너뜀

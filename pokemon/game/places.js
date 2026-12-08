@@ -308,7 +308,8 @@ function decorateRoom(m, def, key) {
     cand.sort((a, b) => a.s - b.s);
     let n = 0;
     for (const p of cand) {
-      if (n >= (mode === 'at' ? count.length : count)) break;
+      // 실내 배치표엔 'at' 모드가 없어서 개수만 봄 (예전엔 없는 변수 mode 를 읽어 오류 → 실내 장식이 통째로 빠짐)
+      if (n >= count) break;
       if (!fits(p.x, p.y, w, h)) continue;
       const added = [];
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {

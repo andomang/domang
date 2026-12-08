@@ -621,7 +621,9 @@ class Battle {
     // 대폭발·자폭: 빗나가거나 막혀도 사용자는 쓰러짐 (원작)
     const selfKO = async () => { if (/^UserFaints/.test(f) && !mon.fainted) await this.damage(user, mon.hp); };
     // 2턴 기술
-    if (/^TwoTurnAttack/.test(f) && !user.v.charging) {
+    // 솔라빔·솔라블레이드: 햇살(가뭄·끝의대지 포함)이 강하면 모으지 않고 바로 발사 (예전엔 늘 한 턴 모음)
+    const sunNow = this.weather && (this.weather.type === 'SUN' || this.weather.type === 'HSUN');
+    if (/^TwoTurnAttack/.test(f) && !user.v.charging && !(/OneTurnInSun/.test(f) && sunNow)) {
       user.v.charging = moveId;
       await this.say(user.name + J.eunneun(user.name).slice(user.name.length) + ' 힘을 모으기 시작했다!');
       return;
@@ -810,19 +812,52 @@ class Battle {
     if (/FlinchTarget/.test(f)) return 'FLINCH';
     return null;
   }
+  // 능력 변화 코드 해석 → [{who, stats, n}, ...]
+  // 껍질깨기(LowerUserDefSpDef1RaiseUserAtkSpAtkSpd2)·니트로차지류(RaiseUserAtk1Spd2)처럼 여러 단계가 붙은 코드와
+  // 웅크리기(RaiseUserDefense1CurlUpUser)처럼 뒤에 다른 효과가 붙은 코드도 앞부분 능력 변화는 읽음
+  // (예전엔 끝이 숫자로 끝나는 단순한 코드만 읽어서, 나머지는 전부 "공격 1랭크 상승"으로 처리됨)
   parseStatCode(f) {
-    const m = f.match(/^(Raise|Lower)(User|Target)([A-Za-z]+?)(\d)$/);
-    if (!m) return null;
-    const stats = [];
-    const re = /(MainStats|SpAtk|SpDef|Attack|Atk|Defense|Def|Speed|Spd|Accuracy|Acc|Evasion|Eva)/g;
-    let t; while ((t = re.exec(m[3]))) stats.push(...STAT_TOKEN[t[1]]);
-    if (!stats.length) return null;
-    return { who: m[2], stats, n: (m[1] === 'Raise' ? 1 : -1) * parseInt(m[4]) };
+    const re = /(Raise|Lower)(User|Target)|((?:MainStats|SpAtk|SpDef|Attack|Atk|Defense|Def|Speed|Spd|Accuracy|Acc|Evasion|Eva)+)(\d)/y;
+    const out = []; let dir = 0, who = null, t;
+    while ((t = re.exec(f))) {
+      if (t[1]) { dir = t[1] === 'Raise' ? 1 : -1; who = t[2]; continue; }
+      if (!who) break;
+      const stats = []; const tr = /MainStats|SpAtk|SpDef|Attack|Atk|Defense|Def|Speed|Spd|Accuracy|Acc|Evasion|Eva/g; let k;
+      while ((k = tr.exec(t[3]))) stats.push(...STAT_TOKEN[k[0]]);
+      out.push({ who, stats, n: dir * parseInt(t[4]) });
+    }
+    if (!out.length) return null;
+    // 조건이 붙은 코드: 마지막 일격(상대가 쓰러졌을 때만)·유혹(성별이 다를 때만)은 조건을 붙여 돌려줌
+    out.ifFaint = /IfTargetFaints/.test(f); out.ifAttract = /IfCanAttract/.test(f);
+    out.hpCost = /LoseHalfOfTotalHP/.test(f) ? 2 : /LoseThirdOfTotalHP/.test(f) ? 3 : 0;
+    return out;
+  }
+  // 서로 성별이 다른지 (성별 없는 포켓몬이 끼면 false) — 유혹·헤롱헤롱바디 조건
+  oppositeGender(a, b) { const x = a.mon.gender, y = b.mon.gender; return x !== 'N' && y !== 'N' && !!x && !!y && x !== y; }
+  // 해석한 능력 변화를 차례로 적용 (silent: 부가효과처럼 실패 메시지 없이)
+  async applyStatCode(sc, user, target, silent) {
+    let any = false;
+    for (const s of sc) {
+      const b = s.who === 'User' ? user : target;
+      if (b.mon.fainted) continue;
+      if (await this.changeStages(b, s.stats, s.n, silent)) any = true;
+    }
+    return any;
   }
   async statusEffect(user, target, md, f) {
-    const sc = this.parseStatCode(f);
-    if (sc) return await this.changeStages(sc.who === 'User' ? user : target, sc.stats, sc.n);
-    const st = this.statusFromCode(f);
+    const sc = this.parseStatCode(f), st = this.statusFromCode(f);
+    // 뽐내기·부추기기처럼 혼란이 함께 붙은 기술은 아래 상태이상 쪽에서 처리
+    if (sc && !st) {
+      if (sc.ifAttract && !this.oppositeGender(user, target)) return false;
+      if (sc.hpCost) {
+        // 배수진·몸통박기류: 체력을 깎고 능력을 올림. 체력이 모자라면 실패
+        const cost = Math.floor(user.mon.maxhp / sc.hpCost);
+        if (user.mon.hp <= cost) return false;
+        if (!(await this.applyStatCode(sc, user, target))) return false;
+        await this.damage(user, cost); return true;
+      }
+      return await this.applyStatCode(sc, user, target);
+    }
     if (st) {
       if (typeEffect(md.t, this.types(target)) === 0 && md.t !== 'NORMAL') { await this.say(target.name + '에게는 효과가 없는 것 같다...'); return true; }
       const ok = await this.inflict(target, st, true);
@@ -910,11 +945,8 @@ class Battle {
       else await this.inflict(target, st);
     }
     const sc = this.parseStatCode(f);
-    if (sc && chance(ch)) {
-      const b = sc.who === 'User' ? user : target;
-      if (!b.mon.fainted) await this.changeStages(b, sc.stats, sc.n, true);
-    }
-    if (f === 'LowerUserDefSpDef1' && !user.mon.fainted) await this.changeStages(user, ['def', 'spd'], -1, true);
+    // 마지막 일격은 상대가 쓰러졌을 때만 공격 상승. 인파이트(LowerUserDefSpDef1)는 위 해석으로 한 번만 내려감 (예전엔 두 번 내려갔음)
+    if (sc && (!sc.ifFaint || target.mon.fainted) && chance(ch)) await this.applyStatCode(sc, user, target, true);
   }
   async endOfTurn() {
     await this.weatherEndTurn();

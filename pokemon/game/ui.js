@@ -1066,6 +1066,7 @@ class OptionsScreen extends Win {
     return [
       ['텍스트 속도', ['느림', '보통', '빠름'][o.textSpeed ?? 1], d => o.textSpeed = clamp((o.textSpeed ?? 1) + d, 0, 2)],
       ['대화창 모양', String(o.skin || 1), d => o.skin = ((o.skin || 1) - 1 + d + 20) % 20 + 1],
+      ['달리기 키', o.runToggle ? '눌러서 켜고 끄기' : '누르는 동안', d => { o.runToggle = !o.runToggle; Input.held.run = false; }],
       ['동료 포켓몬', o.follower !== false ? '함께 걷기' : '끄기', d => o.follower = !(o.follower !== false)],
       ['배경 음악', Math.round(Audio2.vol * 10) + '', d => { Audio2.setVol(clamp(Math.round(Audio2.vol * 10 + d) / 10, 0, 1)); o.bgmVol = Audio2.vol; }],
       ['효과음', Math.round(Audio2.seVol * 10) + '', d => { Audio2.seVol = clamp(Math.round(Audio2.seVol * 10 + d) / 10, 0, 1); o.seVol = Audio2.seVol; SE.cursor(); }],

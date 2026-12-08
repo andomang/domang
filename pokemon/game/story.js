@@ -611,7 +611,11 @@ Object.assign(SCRIPTS, {
     }
   },
   async magmaGate(w) {
-    if (Player.badges.length < 8) await say('챔피언로드는 배지 8개를 모은 트레이너만 지나갈 수 있습니다. (현재 ' + Player.badges.length + '개)', { speaker: '경비원' });
+    if (Player.badges.length < 8) {
+      // 빠뜨린 체육관을 알려 줌 (예전엔 개수만 말해서, 체육관 하나를 건너뛴 테스터가 어느 배지가 없는지 몰랐음)
+      const miss = GYM_LEADERS.filter(L => !Player.badges.includes(L.badge)).map(L => L.badge + '(' + L.name + ')');
+      await say(['챔피언로드는 배지 8개를 모은 트레이너만 지나갈 수 있습니다. (현재 ' + Player.badges.length + '개)', '아직 없는 배지: ' + miss.join(', ')], { speaker: '경비원' });
+    }
     else await say('지금 동쪽 "시원의 길"에서 균열단 사건이 일어나고 있어요! 대륙이 위험해요. 사건이 해결될 때까지 리그는 폐쇄입니다.', { speaker: '경비원' });
     await walkSteps(w.player, 'down', 1);
   },

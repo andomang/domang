@@ -119,12 +119,15 @@ const Input = {
       const k = this.map[e.code];
       if (!k) return;
       e.preventDefault();
+      // 달리기 토글 설정이면 Shift 를 한 번 누를 때마다 켜고 끔 (테스터 건의, 모바일 Y 버튼과 같은 방식)
+      if (k === 'run' && typeof Player !== 'undefined' && Player.options && Player.options.runToggle) { if (!e.repeat) this.held.run = !this.held.run; Audio2.unlock(); return; }
       if (!this.held[k]) { this.pending[k] = true; this.repeatT[k] = 0; }
       this.held[k] = true;
       Audio2.unlock();
     });
     addEventListener('keyup', e => {
       const k = this.map[e.code];
+      if (k === 'run' && typeof Player !== 'undefined' && Player.options && Player.options.runToggle) return;   // 토글 모드: 손을 떼도 계속 달림
       if (k) this.held[k] = false;
     });
     addEventListener('blur', () => { this.held = {}; });

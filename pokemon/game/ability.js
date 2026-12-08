@@ -121,7 +121,8 @@ Object.assign(Battle.prototype, {
     if ((a === 'ROUGHSKIN' || a === 'IRONBARBS') && this.ab(user) !== 'MAGICGUARD') { await this.abPop(target); await this.damage(user, Math.max(1, Math.floor(user.mon.maxhp / 8))); }
     const st = { STATIC: 'PAR', FLAMEBODY: 'BRN', POISONPOINT: 'PSN', EFFECTSPORE: pick(['PSN', 'PAR', 'SLP']) }[a];
     if (st && chance(0.3) && !user.mon.status) { await this.abPop(target); await this.inflict(user, st); }
-    if (a === 'CUTECHARM' && chance(0.3)) { await this.abPop(target); await this.inflict(user, 'CONFUSE'); }
+    // 헤롱헤롱바디: 성별이 서로 다를 때만 (예전엔 같은 성별·무성에게도 발동)
+    if (a === 'CUTECHARM' && this.oppositeGender(user, target) && chance(0.3)) { await this.abPop(target); await this.inflict(user, 'CONFUSE'); }
     if (a === 'GOOEY' || a === 'TANGLINGHAIR') { await this.abPop(target); await this.changeStages(user, ['spe'], -1, true); }
   },
   async abEndTurn(b) {
