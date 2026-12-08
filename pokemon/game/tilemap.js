@@ -416,12 +416,13 @@ function makeCaveTemplate(rows, theme) {
   const ch = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? '#' : (rows[y][x] || '#');
   const L = [0, 1, 2].map(() => new Array(w * h).fill(0));
   const put = (x, y, z, id) => { if (x >= 0 && y >= 0 && x < w && y < h) L[z][x + y * w] = id; };
-  // 9칸 세트 고르기 (위·아래·왼·오른쪽이 같은 종류인지). 1칸 두께는 위 테두리 / 가운데 열로
+  // 9칸 세트 고르기 (위·아래·왼·오른쪽이 같은 종류인지). 1칸 두께는 위 테두리 / 왼쪽 열로
   const nine = (r, c, x, y, set) => {
     const S = (dx, dy) => set.includes(ch(x + dx, y + dy));
     const n = S(0, -1), s = S(0, 1), we = S(-1, 0), e = S(1, 0);
     const row = !n ? r : (!s ? r + 2 : r + 1);
-    const col = (!we && !e) ? c + 1 : (!we ? c : (!e ? c + 2 : c + 1));
+    // 폭 1칸 벽은 왼쪽 테두리 열로 (가운데 열 타일은 통행 가능이라 벽 속을 걸어 들어가게 됨)
+    const col = (!we && !e) ? c : (!we ? c : (!e ? c + 2 : c + 1));
     return T(row, col);
   };
   let exit = null;

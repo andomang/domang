@@ -158,7 +158,7 @@ class Char {
     const im = img(this.spritePath);
     if (!im) return;
     const fw = im.width / 4, fh = im.height / 4;
-    const pattern = (this.moving || this.follower) ? Math.floor(this.anim / 16) % 4 : 0;
+    const pattern = this.sliding ? 0 : (this.moving || this.follower) ? Math.floor(this.anim / 16) % 4 : 0;
     const sx = pattern * fw, sy = DIR_ROW[this.dir] * fh;
     const dx = Math.round(this.x * TILE + this.px - camX + 16 - fw / 2);
     const dy = Math.round(this.y * TILE + this.py - camY + 32 - fh + (this.follower ? 8 : 0));
@@ -353,12 +353,27 @@ class World {
       }
     }
   }
+  // 바라보는 방향으로 한 칸 더 미끄러짐. 벽·사람·문·출구·맵 끝이면 멈춤(false)
+  slide() {
+    const p = this.player, d = p.dir, [dx, dy] = DIRS[d], nx = p.x + dx, ny = p.y + dy;
+    if (nx < 0 || ny < 0 || nx >= this.map.w || ny >= this.map.h) return false;
+    if (this.isExitTile(nx, ny) || this.doors.some(o => o.x === nx && o.y === ny) || !this.canMove(p, d)) return false;
+    this.tryMove(d);
+    if (!p.moving) return false;
+    p.sliding = true; p.speed = 4;
+    const f = this.follower;
+    if (f) { f.sliding = true; f.speed = 4; }
+    return true;
+  }
   bump() {
     if (!this._bumpT || Game.tick - this._bumpT > 20) { SE.bump(); this._bumpT = Game.tick; }
   }
   onStepEnd() {
     const p = this.player;
     Player.x = p.x; Player.y = p.y;
+    // 빙판(지형 12): 원작처럼 앞이 막힐 때까지 같은 방향으로 미끄러짐. 미끄러지는 동안엔 걷는 모션 없이 선 자세로
+    if (this.map.terrain(p.x, p.y) === 12 && this.slide()) return;
+    p.sliding = false; if (this.follower) this.follower.sliding = false;
     this.stepCount++;
     if (Player.repel > 0) { Player.repel--; if (Player.repel === 0) this.runScript(async () => { await say('스프레이의 효과가 사라졌다...'); }); }
     // 실내 출구
