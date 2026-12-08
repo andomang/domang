@@ -65,6 +65,8 @@ class Battle {
     this.trainerSlide = { p: 0, f: 0, showP: true, showF: !this.wild, pFrame: 0 };
     this.boxes = { p: false, f: false };
     this.anim = null; this.ball = null;
+    // 기술 이펙트 그림을 전투 시작 때 미리 받기 시작 (예전엔 처음 쓰는 타입마다 받는 중이라 이펙트가 안 보였음 — 테스터 제보)
+    new Set([...Object.values(ANIM_BY_TYPE), '028-State01']).forEach(sh => img('Graphics/Animations/' + sh + '.png'));
     this.participants = new Set();
     this.runAttempts = 0;
     this.screens = { p: { reflect: 0, light: 0 }, f: { reflect: 0, light: 0 } };   // 벽은 그 편에 5턴 (교체해도 남음)
@@ -119,7 +121,7 @@ class Battle {
       const a = this.anim; const im = img('Graphics/Animations/' + a.sheet + '.png');
       if (im) {
         const cols = Math.max(1, Math.floor(im.width / 192)), rows = Math.max(1, Math.floor(im.height / 192));
-        const n = cols * rows, f = Math.floor(a.t / 2);
+        const n = cols * rows, f = Math.floor(a.t / 3);
         if (f < n) {
           ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9;
           ctx.drawImage(im, (f % cols) * 192, Math.floor(f / cols) * 192, 192, 192, a.x - 96, a.y - 96, 192, 192);
@@ -237,11 +239,12 @@ class Battle {
     // 공격자가 앞으로 살짝 이동
     const att = this.sprites[tgt === 'f' ? 'p' : 'f'];
     if (category !== 2) { for (let i = 0; i < 4; i++) { att.x += tgt === 'f' ? 6 : -6; await frames(1); } for (let i = 0; i < 4; i++) { att.x -= tgt === 'f' ? 6 : -6; await frames(1); } }
-    if (!imgReady('Graphics/Animations/' + sheet + '.png')) { await frames(8); }
+    // 아직 받는 중이면 최대 1초 기다림 (예전 8프레임은 너무 짧아 첫 사용 때 거의 항상 건너뜀)
+    for (let w = 0; w < 60 && !imgReady('Graphics/Animations/' + sheet + '.png'); w++) await frames(1);
     const im = img('Graphics/Animations/' + sheet + '.png');
     const n = im ? Math.min(20, Math.floor(im.width / 192) * Math.floor(im.height / 192)) : 6;
     this.anim = { sheet, x, y, t: 0 };
-    for (let i = 0; i < n * 2; i++) { this.anim.t = i; await frames(1); }
+    for (let i = 0; i < n * 3; i++) { this.anim.t = i; await frames(1); }   // 한 장에 3프레임 (예전 2프레임은 0.3초로 너무 빨리 지나감)
     this.anim = null;
   }
   async sendOut(side, mon, first) {

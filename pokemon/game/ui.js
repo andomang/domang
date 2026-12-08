@@ -469,11 +469,59 @@ class SummaryScreen extends Win {
     if (this.sortMode) { this.updateSort(); return; }
     // 기술 화면에서 A: 기술 순서 바꾸기로 들어감 (예전엔 A 도 닫기라 순서를 바꿀 방법이 없었음)
     if (this.page === 2 && Input.trig('A') && !this.opt.noSort && this.mon.moves.length > 1) { SE.ok(); this.sortMode = true; this.mi = 0; this.sortFrom = -1; return; }
-    if (Input.trig('left') && this.page > 0) { this.page--; Audio2.se('GUI summary change page', 0.7); }
-    if (Input.trig('right') && this.page < 2) { this.page++; Audio2.se('GUI summary change page', 0.7); }
+    // 페이지 순서: 정보(0) → 개체값(3) → 능력치(1) → 기술(2). 개체값은 나중에 넣은 페이지라 번호만 3
+    const ord = SummaryScreen.ORDER, at = ord.indexOf(this.page);
+    if (Input.trig('left') && at > 0) { this.page = ord[at - 1]; Audio2.se('GUI summary change page', 0.7); }
+    if (Input.trig('right') && at < ord.length - 1) { this.page = ord[at + 1]; Audio2.se('GUI summary change page', 0.7); }
     if (Input.trig('up') && this.list.length > 1) { this.idx = (this.idx + this.list.length - 1) % this.list.length; Audio2.cry(this.mon.species, 0.6); }
     if (Input.trig('down') && this.list.length > 1) { this.idx = (this.idx + 1) % this.list.length; Audio2.cry(this.mon.species, 0.6); }
     if (Input.trig('B') || Input.trig('A')) { SE.cancel(); this.close(-1); }
+  }
+  // 개체값 육각형: 꼭짓점 순서는 위에서 시계 방향으로 HP·공격·방어·스피드·특방·특공 (원작 판정 화면과 같은 배치)
+  //   31(최고)인 능력치는 금색, 가운데에 31 개수(1V~6V)
+  drawIvHex(ctx, m) {
+    const cx = 112, cy = 238, R = 64, order = [0, 1, 2, 5, 4, 3];
+    const pt = (k, r) => { const a = -Math.PI / 2 + k * Math.PI / 3; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    // 게임 그림(2배 확대 픽셀)에 맞게: 절반 해상도 버퍼에 안티에일리어싱 없이 점을 찍고 2배로 키워 그림
+    const X0 = 6, Y0 = 120, W = 106, H = 129;
+    const c = this._ivc || (this._ivc = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+    const g = c.getContext('2d'), id = g.createImageData(W, H), px = id.data;
+    const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255; };
+    const hp = r => order.map((_, k) => { const [x, y] = pt(k, typeof r === 'function' ? r(k) : r); return [(x - X0) / 2, (y - Y0) / 2]; });
+    // 다각형 채우기: 픽셀 가운데(y+0.5)를 지나는 가로줄마다 변과 만나는 점 사이를 칠함
+    const fill = (P, col) => {
+      col = rgb(col);
+      for (let y = 0; y < H; y++) {
+        const yc = y + 0.5, xs = [];
+        P.forEach((a, n) => { const b = P[(n + 1) % P.length]; if ((a[1] <= yc) !== (b[1] <= yc)) xs.push(a[0] + (yc - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); });
+        xs.sort((p, q) => p - q);
+        for (let n = 0; n + 1 < xs.length; n += 2) for (let x = Math.round(xs[n]); x < Math.round(xs[n + 1]); x++) put(x, y, col);
+      }
+    };
+    // 테두리: 브레젠험 직선 (1픽셀 = 화면 2px)
+    const edge = (P, col) => {
+      col = rgb(col);
+      P.forEach((a, n) => {
+        const b = P[(n + 1) % P.length];
+        let x0 = Math.round(a[0] - 0.5), y0 = Math.round(a[1] - 0.5); const x1 = Math.round(b[0] - 0.5), y1 = Math.round(b[1] - 0.5);
+        const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+        for (;;) { put(x0, y0, col); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+      });
+    };
+    fill([[0, 0], [W, 0], [W, H], [0, H]], '#f8f8f0');                    // 그림 자리를 덮는 바탕
+    fill(hp(R), '#e0e0d8'); edge(hp(R / 2), '#c8c8c0');                   // 바깥 칸 + 절반 눈금
+    const ivP = hp(k => R * Math.max(2, m.ivs[order[k]]) / 31);           // 개체값 모양 (0 이어도 점이 안 되게 최소 2)
+    fill(ivP, '#78b0f8'); edge(hp(R), '#a0a098'); edge(ivP, '#3070d0');
+    g.putImageData(id, 0, 0);
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, X0, Y0, W * 2, H * 2); ctx.imageSmoothingEnabled = sm;
+    const NAMES = ['HP', '공격', '방어', '특공', '특방', '스피드'];
+    order.forEach((si, k) => {
+      const [x, y] = pt(k, R + 26), iv = m.ivs[si], best = iv === 31;
+      text(ctx, NAMES[si], x, y - 18, { size: 16, align: 'center', color: '#404040', shadow: '#c0c0c0' });
+      text(ctx, String(iv), x, y, { size: 18, align: 'center', color: best ? '#d89000' : '#404040', shadow: best ? '#f8e080' : '#c0c0c0' });
+    });
   }
   // 기술 순서 바꾸기: 위아래로 고르고 A → 옮길 기술 표시, 다른 기술에서 A → 두 자리 바꿈. B 는 표시 취소 → 한 번 더 B 면 나감
   updateSort() {
@@ -522,9 +570,9 @@ class SummaryScreen extends Win {
   }
   draw(ctx) {
     const m = this.mon, d = m.data;
-    const bg = this.opt.learn ? 'bg_learnmove' : ['bg_1', 'bg_3', 'bg_4'][this.page];
+    const bg = this.opt.learn ? 'bg_learnmove' : ['bg_1', 'bg_3', 'bg_4', 'bg_3'][this.page];
     drawImg(ctx, 'Graphics/UI/Summary/' + bg + '.png', 0, 0) || (ctx.fillStyle = '#ddd', ctx.fillRect(0, 0, 512, 384));
-    const titles = ['포켓몬 정보', '능력치', '기술'];
+    const titles = ['포켓몬 정보', '능력치', '기술', '개체값'];
     text(ctx, this.opt.learn ? '기술 배우기' : titles[this.page], 10, 8, { size: 24, ...WHITE_TEXT });
     // 왼쪽 공통: 이름, 레벨, 스프라이트
     drawImg(ctx, 'Graphics/UI/Summary/icon_ball_' + (m.ball || 'POKEBALL') + '.png', 14, 60);
@@ -536,7 +584,8 @@ class SummaryScreen extends Win {
       drawMonIcon(ctx, m.species, m.shiny, 150, 50, Game.tick);
     } else if (this.page === 2) {
       drawMonIcon(ctx, m.species, m.shiny, 46, 120, Game.tick);
-    } else drawMonSprite(ctx, 'Front', m.species, m.shiny, 104, 270, 2, Game.tick, { sizeMul: 0.85 });
+    } else if (this.page === 3) this.drawIvHex(ctx, m);
+    else drawMonSprite(ctx, 'Front', m.species, m.shiny, 104, 270, 2, Game.tick, { sizeMul: 0.85 });
     if (m.shiny) drawImg(ctx, 'Graphics/UI/shiny.png', 2, 134);
     if (!this.opt.learn) drawStatusIcon(ctx, m.fainted ? 'FNT' : m.status, 124, 100);
     if (this.opt.learn) { this.drawLearn(ctx, m); return; }
@@ -585,6 +634,19 @@ class SummaryScreen extends Win {
       const im = img('Graphics/UI/Summary/overlay_exp.png');
       if (im) ctx.drawImage(im, 0, 0, im.width, im.height, 362, 372, Math.floor(128 * m.expProgress()), im.height);
       if (m.metMap) text(ctx, m.metMap + ' (Lv.' + m.metLevel + ')', 12, 352, { size: 16, color: '#404040', shadow: '#c0c0c0' });
+    } else if (this.page === 3) {
+      // 개체값 (테스터 건의: 능력치별 개체값과 몇 V 인지). 오른쪽 칸은 능력치 화면과 같은 줄에 값 + 원작 판정 말
+      const ys = [82, 126, 158, 190, 222, 254];
+      const judge = iv => iv === 31 ? '최고' : iv >= 29 ? '훌륭' : iv >= 26 ? '대단' : iv >= 16 ? '상당' : iv >= 1 ? '괜찮음' : '별로';
+      STAT_NAMES.forEach((s, i) => {
+        const iv = m.ivs[i], best = iv === 31;
+        text(ctx, s, 248, ys[i], { size: 22, ...WHITE_TEXT });
+        text(ctx, judge(iv), 400, ys[i], { size: 18, align: 'right', color: best ? '#d89000' : '#404040', shadow: best ? '#f8e080' : '#c0c0c0' });
+        text(ctx, String(iv), 456, ys[i], { size: 22, align: 'right', color: best ? '#d89000' : '#404040', shadow: best ? '#f8e080' : '#c0c0c0' });
+      });
+      const v = m.ivs.filter(x => x === 31).length;
+      text(ctx, v + 'V', 224, 290, { size: 22, color: v ? '#f8d030' : '#f8f8f8', shadow: '#383838' });
+      text(ctx, '합계 ' + m.ivs.reduce((a, b) => a + b, 0) + ' / 186 (최고 31 × 6)', 224, 324, { size: 18, color: '#404040', shadow: '#c0c0c0' });
     } else {
       // 능력치
       const ys = [82, 126, 158, 190, 222, 254];
@@ -599,10 +661,10 @@ class SummaryScreen extends Win {
       drawImg(ctx, 'Graphics/UI/Summary/overlay_hp.png', 0, row * 6, Math.ceil(96 * r), 6, 360, 110, Math.ceil(96 * r), 6);
       text(ctx, '특성: ' + abilityName(m.ability) + (m.abHidden ? ' (숨겨진 특성)' : ''), 224, 290, { size: 20, ...WHITE_TEXT });
       wrapText(ctx, (ABILITIES[m.ability] || {}).d || '', 270, 18).slice(0, 2).forEach((l, i) => text(ctx, l, 224, 324 + i * 24, { size: 18, color: '#404040', shadow: '#c0c0c0' }));
-      text(ctx, '개체값 ' + m.ivs.reduce((a, b) => a + b, 0) + '/186', 12, 352, { size: 16, color: '#404040', shadow: '#c0c0c0' });
     }
   }
 }
+SummaryScreen.ORDER = [0, 3, 1, 2];
 
 // ---------------- 가방 ----------------
 class BagScreen extends Win {
