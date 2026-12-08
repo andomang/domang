@@ -33,10 +33,14 @@ function assetURL(p) {
 const IMG = {};
 function img(path) {
   let e = IMG[path];
+  // 받기에 실패한 그림은 5초 뒤 다시 받아 봄 (최대 3번): 예전엔 한 번 실패하면(순간 끊김 등) 그 그림이
+  //   새로고침할 때까지 영영 안 나왔음 — 포켓몬 그림이 안 보인다는 제보. 진짜 없는 파일은 3번 뒤 포기
+  if (e && e.err && e.tries < 3 && performance.now() - e.at > 5000) e = null;
   if (!e) {
-    e = IMG[path] = { im: new Image(), ok: false, err: false };
+    const tries = (IMG[path] ? IMG[path].tries : 0) + 1;
+    e = IMG[path] = { im: new Image(), ok: false, err: false, tries };
     e.im.onload = () => { e.ok = true; };
-    e.im.onerror = () => { e.err = true; };
+    e.im.onerror = () => { e.err = true; e.at = performance.now(); };
     e.im.src = assetURL(path);
   }
   return e.ok ? e.im : null;

@@ -161,7 +161,7 @@ window.Shiny = Shiny;
   const _cd = Char.prototype.draw;
   Char.prototype.draw = function (ctx, camX, camY) {
     _cd.call(this, ctx, camX, camY);
-    if (!this.follower || !this.mon || !this.mon.shiny || !this.visible) return;
+    if (!(this.follower || this.wild) || !this.mon || !this.mon.shiny || !this.visible) return;   // 풀숲에 보이는 이로치 야생 포켓몬도 반짝
     const cx = this.x * TILE + this.px - camX + 16, cy = this.y * TILE + this.py - camY;
     Shiny.twinkle(ctx, cx, cy, 40, 40, Game.tick, 2);
   };

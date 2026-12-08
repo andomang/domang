@@ -2,6 +2,11 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.9.2 — 2026-12-09
+
+- 개발 노트 추가: `Notes/astera-visible-wild.html` (풀숲에 보이는 야생 포켓몬·스토리 전설 그란돈)
+- `/pokeindex` 출현 정보: 그란돈을 균열 지대(태고의 바다)에서 9번도로 화산지대(Lv.55, 스토리)로 옮김
+
 ## 2.9.1 — 2026-12-08
 
 - `/api/admin/members`: created_at·last_login 을 `::timestamptz AT TIME ZONE 'Asia/Seoul'` 로 한국 시간으로 바꿔 내보냄 (DB 가 UTC 라 9시간 이르게 보였음)

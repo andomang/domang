@@ -151,17 +151,17 @@ class Char {
       this.anim += s;
       if (this.px === 0 && this.py === 0) { this.moving = false; }
     } else if (!this.follower) this.anim = 0;
-    if (this.follower && !this.moving) this.anim += 0.5;
+    if ((this.follower || this.wild) && !this.moving) this.anim += 0.5;
   }
   draw(ctx, camX, camY) {
     if (!this.visible || !this.sprite) return;
     const im = img(this.spritePath);
     if (!im) return;
     const fw = im.width / 4, fh = im.height / 4;
-    const pattern = this.sliding ? 0 : (this.moving || this.follower) ? Math.floor(this.anim / 16) % 4 : 0;
+    const pattern = this.sliding ? 0 : (this.moving || this.follower || this.wild) ? Math.floor(this.anim / 16) % 4 : 0;
     const sx = pattern * fw, sy = DIR_ROW[this.dir] * fh;
     const dx = Math.round(this.x * TILE + this.px - camX + 16 - fw / 2);
-    const dy = Math.round(this.y * TILE + this.py - camY + 32 - fh + (this.follower ? 8 : 0));
+    const dy = Math.round(this.y * TILE + this.py - camY + 32 - fh + (this.follower || this.wild ? 8 : 0));
     if (this.aura) { ctx.save(); ctx.filter = 'drop-shadow(0 0 ' + (4 + 3 * Math.sin(Game.tick / 10)) + 'px ' + this.aura + ') drop-shadow(0 0 6px ' + this.aura + ')'; ctx.drawImage(im, sx, sy, fw, fh, dx, dy, fw, fh); ctx.restore(); }
     else ctx.drawImage(im, sx, sy, fw, fh, dx, dy, fw, fh);
     // 말풍선(!) 위치만 기억해 두고, 그리기는 World.draw 맨 마지막에 (벽·지붕 같은 위층 타일에 가려지지 않게)
@@ -182,9 +182,11 @@ class World {
     this.player = new Char({ x: 0, y: 0, sprite: 'boy_run', isPlayer: true });
     this.follower = null; this.busy = false; this.cam = { x: 0, y: 0 };
     this.mapCache = {}; this.nameShow = 0; this.turnDelay = 0; this.stepCount = 0;
+    this.syms = []; this.symN = 0;   // 풀숲에 보이는 야생 포켓몬 (지금 맵에 있는 것만)
   }
   isInterior(key) { return !!INTERIOR_DEFS[key]; }
   load(key, x, y, dir) {
+    if (key !== this.key) this.syms = [];   // 맵을 떠나면 보이던 야생 포켓몬은 사라짐
     this.key = key;
     const interior = this.isInterior(key);
     this.def = interior ? INTERIOR_DEFS[key] : MAPS[key];
@@ -226,6 +228,7 @@ class World {
       const s = STAMPS[st[0]];
       this.doors.push({ x: st[1] + s.door[0], y: st[2] + s.door[1], to: st[3] });
     }
+    this.chars.push(...this.syms);   // 전투를 하고 돌아와도(이벤트를 다시 만들어도) 그대로 남게
   }
   refreshEvents() {
     const keep = this.chars;
@@ -281,7 +284,7 @@ class World {
     for (const c of this.chars) {
       c.update();
       if (c.emote) { c.emote.t++; }
-      if (!this.busy && inputOK && !c.moving && c.kind === 'npc') this.npcAI(c);
+      if (!this.busy && inputOK && !c.moving && (c.kind === 'npc' || c.wild)) this.npcAI(c);
     }
     if (wasMoving && !p.moving) this.onStepEnd();
     this.updateCamera();
@@ -314,6 +317,7 @@ class World {
       const d = pick(['down', 'left', 'right', 'up']);
       const [dx, dy] = DIRS[d];
       if (Math.abs(c.x + dx - c.ox) > 2 || Math.abs(c.y + dy - c.oy) > 2) { c.dir = d; return; }
+      if (c.wild && this.map.terrain(c.x + dx, c.y + dy) !== 2) { c.dir = d; return; }   // 풀숲 밖으로는 안 나감
       if (this.canMove(c, d)) c.startMove(d, 1); else c.dir = d;
     }
   }
@@ -334,6 +338,8 @@ class World {
     const door = this.doors.find(o => o.x === nx && o.y === ny);
     if (door && d === 'up') { this.runScript(() => this.enterDoor(door)); return; }
     if (!this.canMove(p, d)) {
+      const sym = this.charAt(nx, ny);
+      if (sym && sym.wild) { this.runScript(() => this.symBattle(sym)); return; }   // 보이는 야생 포켓몬에 부딪히면 전투
       // 따라오는 포켓몬과 위치 교환
       this.bump(); return;
     }
@@ -388,28 +394,15 @@ class World {
     if (this.checkTrainers()) return;
     // 배회 전설
     if (this.def.outdoor && this.map.terrain(p.x, p.y) === 2 && typeof roamCheck === 'function' && roamCheck(this)) return;
-    // 야생 포켓몬
+    // 풀숲에 보이는 야생 포켓몬: 생기고 사라지기
+    this.tickSyms();
+    // 야생 포켓몬 (보이지 않는 풀숲 조우는 예전 그대로)
     if (this.def.encounters && (this.map.terrain(p.x, p.y) === 2 || this.def.cave) && Player.party.some(m => !m.fainted)) {
       if (chance(this.def.cave ? 0.05 : 0.09)) {
-        const e = this.def.encounters;
-        let sp;
-        let special = false;
-        if (e.any) {
-          // 환상의 풀숲: 조우 1번당 3%는 전설·환상(isSpecial) 중 무작위, 97%는 일반 포켓몬 중 무작위
-          // (예전엔 포획률 3 이하만 걸러서 뮤·레쿠쟈 등이 일반 확률로, 메타그로스는 희귀하게 나오던 문제 수정)
-          if (!MEADOW_POOL.normal) { MEADOW_POOL.normal = SPECIES_LIST.filter(s => !isSpecial(s)); MEADOW_POOL.special = SPECIES_LIST.filter(s => isSpecial(s)); }
-          special = chance(MEADOW_POOL.rate);
-          sp = pick(special ? MEADOW_POOL.special : MEADOW_POOL.normal);
-        } else {
-          const tot = e.list.reduce((a, b) => a + b[1], 0);
-          let r = Math.random() * tot;
-          for (const [s, w] of e.list) { r -= w; if (r <= 0) { sp = s; break; } }
-          sp = sp || e.list[0][0];
-        }
-        const lv = e.min + rand(e.max - e.min + 1);
-        const lead = Player.party.find(m => !m.fainted);
-        if (Player.repel > 0 && lead && lv < lead.level) return;
-        const fsp = typeof regionalForm === 'function' ? regionalForm(sp) : sp;
+        const r = this.rollWild();
+        if (!r) return;
+        const { lv, fsp, special } = r;
+        const sp = r.sp;
         if (special) {
           // 관리자 치트 "야생 포켓몬 안 나옴"이면 전설도 안 나옴
           if (typeof Cheats !== 'undefined' && Cheats.on('noWild')) return;
@@ -423,6 +416,68 @@ class World {
         } else this.runScript(() => wildBattle(fsp, lv));
       }
     }
+  }
+  // 이 맵의 야생 포켓몬 한 마리 굴리기 (보이지 않는 조우·보이는 야생 포켓몬 공용). 스프레이에 막히면 null
+  rollWild() {
+    const e = this.def.encounters;
+    if (!e) return null;
+    let sp;
+    let special = false;
+    if (e.any) {
+      // 환상의 풀숲: 조우 1번당 3%는 전설·환상(isSpecial) 중 무작위, 97%는 일반 포켓몬 중 무작위
+      // (예전엔 포획률 3 이하만 걸러서 뮤·레쿠쟈 등이 일반 확률로, 메타그로스는 희귀하게 나오던 문제 수정)
+      if (!MEADOW_POOL.normal) { MEADOW_POOL.normal = SPECIES_LIST.filter(s => !isSpecial(s)); MEADOW_POOL.special = SPECIES_LIST.filter(s => isSpecial(s)); }
+      special = chance(MEADOW_POOL.rate);
+      sp = pick(special ? MEADOW_POOL.special : MEADOW_POOL.normal);
+    } else {
+      const tot = e.list.reduce((a, b) => a + b[1], 0);
+      let r = Math.random() * tot;
+      for (const [s, w] of e.list) { r -= w; if (r <= 0) { sp = s; break; } }
+      sp = sp || e.list[0][0];
+    }
+    const lv = e.min + rand(e.max - e.min + 1);
+    const lead = Player.party.find(m => !m.fainted);
+    if (Player.repel > 0 && lead && lv < lead.level) return null;
+    const fsp = typeof regionalForm === 'function' ? regionalForm(sp) : sp;
+    return { sp, lv, fsp, special };
+  }
+  // ── 풀숲에 보이는 야생 포켓몬 (테스터 건의) ──
+  //   걷다 보면 가끔 근처 풀숲에 야생 포켓몬이 나타나 풀숲 안을 돌아다님. 말을 걸거나(A) 부딪히면 '!' 와 함께 전투
+  //   보이지 않는 풀숲 조우도 그대로 있음. 이 맵에 있는 동안은 다른 전투를 하고 와도 남아 있고, 맵을 떠나면 사라짐
+  tickSyms() {
+    const p = this.player, d = this.def;
+    // 오래된 것은 화면 밖에 있을 때 조용히 사라짐
+    for (const c of [...this.syms]) {
+      if (--c.ttl <= 0 && (Math.abs(c.x - p.x) > 8 || Math.abs(c.y - p.y) > 6)) this.removeSym(c);
+    }
+    if (!d.outdoor || !d.encounters || d.cave || this.syms.length >= 3 || !chance(0.08)) return;
+    if (!Player.party.some(m => !m.fainted) || (typeof Cheats !== 'undefined' && Cheats.on('noWild'))) return;
+    for (let k = 0; k < 20; k++) {
+      const x = p.x + rand(13) - 6, y = p.y + rand(11) - 5;
+      if (Math.abs(x - p.x) + Math.abs(y - p.y) < 3) continue;   // 바로 옆에 갑자기 생기지 않게
+      if (x < 0 || y < 0 || x >= this.map.w || y >= this.map.h || this.map.terrain(x, y) !== 2) continue;
+      if (this.charAt(x, y) || (this.follower && this.follower.x === x && this.follower.y === y)) continue;
+      const r = this.rollWild();
+      if (!r || r.special) return;   // 전설·환상은 보이게 내보내지 않음 (기존 연출로만)
+      const mon = makeWild(r.fsp, r.lv);
+      const path = monSpritePath('Followers', mon.species, mon.shiny);
+      if (!path) return;   // 필드 그림이 없는 포켓몬
+      const c = new Char({ id: 'wildsym' + (++this.symN), x, y, sprite: path, kind: 'wild', wild: true, mon, move: 'wander', dir: pick(['down', 'left', 'right', 'up']) });
+      c.ttl = 120 + rand(120);   // 플레이어 걸음 수
+      this.syms.push(c); this.chars.push(c);
+      return;
+    }
+  }
+  removeSym(c) {
+    this.syms = this.syms.filter(o => o !== c);
+    const i = this.chars.indexOf(c); if (i >= 0) this.chars.splice(i, 1);
+  }
+  async symBattle(c) {
+    c.dir = OPP[this.player.dir];
+    Audio2.cry(c.mon.species);
+    await emote(c, '!');
+    this.removeSym(c);   // 이기든 잡든 도망치든 전투 뒤엔 사라짐
+    await startBattle({ type: 'wild', foe: [c.mon] });
   }
   // 이 맵이 체육관이고 관장을 이겼는지 (이기면 남은 체육관 트레이너는 더 싸움을 걸지 않음)
   //   예전엔 트레이너를 피해 관장을 먼저 이기면, 나가는 길에 남은 트레이너가 계속 싸움을 걸었음 (테스터 제보)
@@ -466,6 +521,7 @@ class World {
     if (sign) { this.runScript(() => say(sign.text)); return; }
   }
   async talkTo(c) {
+    if (c.wild) return this.symBattle(c);
     if (c.kind === 'item') {
       Player.itemsTaken[c.id] = true; c.gone = true; c.visible = false;
       const n = c.n || 1;
@@ -738,6 +794,7 @@ const SCRIPTS = {
   },
   async labRival(w) {
     if (!Flags.has('starter')) await say(['왔냐, ' + Player.name + '? 늦었잖아!', '박사님이 포켓몬을 주신대! 먼저 골라. 난 어른스러우니까.'], { speaker: RIVAL_NAME });
+    else if (!Flags.has('rival1')) await SCRIPTS.labRivalBattle(w);   // 스타팅 고른 직후 새로고침해서 전투가 빠진 기록 (테스터 제보)
     else await say('흥, 다음엔 꼭 이긴다!', { speaker: RIVAL_NAME });
   },
   async starterBall(w, c, i) {
@@ -758,9 +815,12 @@ const SCRIPTS = {
     await say(Player.name + J.eunneun(Player.name).slice(Player.name.length) + ' 한별 박사에게서 ' + J.eulreul(d.name) + ' 받았다!');
     if (await yesNo(d.name + '에게 이름을 붙여 주겠니?')) { const n = await promptName(d.name + '의 이름', d.name); if (n && n !== d.name) mon.nickname = n; }
     w.refreshEvents(); w.setupFollower(true);
-    // 라이벌
+    await SCRIPTS.labRivalBattle(w);
+  },
+  // 스타팅을 받은 뒤 라이벌 첫 전투 → 도감. 스타팅만 받고 새로고침한 기록은 연구소 라이벌에게 말을 걸면 여기서 이어 감
+  async labRivalBattle(w) {
     const rival = w.chars.find(x => x.id === 'lab_rival');
-    const rs = RIVAL_COUNTER[sp];
+    const rs = RIVAL_COUNTER[Flags.get('starterId') || 'BULBASAUR'];
     await say('그럼 난 이 녀석으로 할게! ' + SPECIES[rs].name + ', 너로 정했다!', { speaker: RIVAL_NAME });
     await say(['잠깐, ' + Player.name + '!', '포켓몬을 받았으니 한 판 붙어 보자고!'], { speaker: RIVAL_NAME });
     if (rival) rival.dir = 'right';
@@ -1183,5 +1243,8 @@ function autoSave() {
   const _load = World.prototype.load;
   World.prototype.load = function (...a) { const r = _load.apply(this, a); if (Game.world === this) autoSave(); return r; };
 }
-addEventListener('pagehide', autoSave);
-document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });
+// 페이지를 벗어날 때는 이벤트(대화·전투 연출) 도중이면 저장하지 않음: 예전엔 스타팅을 고른 직후 새로고침하면
+//   '스타팅 받음'만 저장되고 이어지는 라이벌 전투가 통째로 빠졌음 (테스터 제보). 맵 이동 저장은 그대로
+function leaveSave() { if (!(Game.world && Game.world.busy)) autoSave(); }
+addEventListener('pagehide', leaveSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) leaveSave(); });

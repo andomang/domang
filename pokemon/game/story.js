@@ -255,10 +255,12 @@ const LEGENDS = [
   { sp: 'REGISTEEL', lv: 50, map: 'R9', cond: () => leadType('STEEL'), hint: '고대 비석: "강철의 마음을 가진 자가 선두에 설 때 거인은 깨어난다" (강철 타입을 선두로)' },
   { sp: 'HEATRAN', lv: 52, map: 'R9', cond: () => Player.badges.length >= 8, hint: '용암 아래에서 무언가가 꿈틀거린다... (배지 8개)' },
   { sp: 'CELEBI', lv: 40, map: 'FOREST', at: [14, 11], cond: () => Flags.has('gsball'), hint: '오래된 사당이다. "시간을 넘는 방울"을 바치는 자리가 있다... (GS볼 필요)', mythical: true },
+  // 스토리 전설: 배지 7개로 9번도로에 들어서면 균열단이 깨운 그란돈이 화산지대에 나타남 (예전엔 엔딩 후 균열 지대에서만)
+  //   원시회귀는 붉은 구슬을 지니게 했을 때만 (엔딩 전에 원시그란돈 Lv.55 는 너무 강해서 강제 원시회귀 없음)
+  { sp: 'GROUDON', lv: 55, map: 'R9', cond: () => Flags.has('groudon_wake'), hint: '', hideIf: () => !Flags.has('groudon_wake') },
   { sp: 'VOLCANION', lv: 55, map: 'MAGMA', cond: () => Player.badges.length >= 8, hint: '증기가 뿜어져 나온다... (배지 8개)', mythical: true },
   // --- 엔딩 후: 균열 지대 ---
   { sp: 'KYOGRE', lv: 70, map: 'RIFT_SEA', cond: () => !!Bag.count('BLUEORB') || Player.party.some(m => m.item === 'BLUEORB'), hint: '깊은 바다가 무언가를 기다린다... (쪽빛 구슬 필요)', primal: true },
-  { sp: 'GROUDON', lv: 70, map: 'RIFT_SEA', cond: () => !!Bag.count('REDORB') || Player.party.some(m => m.item === 'REDORB'), hint: '대지가 뜨겁게 들끓는다... (붉은 구슬 필요)', primal: true },
   { sp: 'RAYQUAZA', lv: 70, map: 'RIFT_SKY', cond: () => caughtAll('KYOGRE', 'GROUDON'), hint: '하늘의 왕은 바다와 대지의 왕이 진정될 때 내려온다. (가이오가·그란돈 포획)' },
   { sp: 'DEOXYS', lv: 65, map: 'RIFT_SKY', cond: () => caughtAll('RAYQUAZA'), hint: '운석의 파편이 빛나고 있다... (레쿠쟈 포획 후)', mythical: true },
   { sp: 'LUGIA', lv: 70, map: 'RIFT_SKY', cond: () => isNight(), hint: '은빛 날개는 밤에만 나타난다. (밤 20시~6시)' },
@@ -435,6 +437,8 @@ MAPS.LEAGUE.specials = (MAPS.LEAGUE.specials || []).concat([{ id: 'tower_master'
   d.specials = d.specials || [];
   d.specials.push({ id: 'origin_crystal', x: hx, y: hy - 4, sprite: 'Graphics/Characters/Followers/TERAPAGOS.png', follower: true, aura: '#a0f0ff', script: 'terapagosAltar', cond: () => !Player.caught.TERAPAGOS && Flags.has('origin_done') });
 }
+// 9번도로 화산지대: 균열단이 깨운 대지의 왕 (배지 7개, 서쪽 입구 근처를 지나면 한 번)
+MAPS.R9.triggers = (MAPS.R9.triggers || []).concat([{ x: 3, y: 0, w: 1, h: MAPS.R9.h || 30, cond: () => Player.badges.length >= 7 && !Flags.has('groudon_wake'), run: 'groudonWake' }]);
 // 라이벌 3차전 (바위산마을 북쪽)
 MAPS.PEAK.triggers = [{ x: MAPS.PEAK._cx - 1, y: 3, w: 4, h: 1, cond: () => Flags.has('rival2') && !Flags.has('rival3') && Player.badges.length >= 4, run: 'rival3' }];
 // 메가링 조수 (불씨마을 센터 앞), 각 마을 연구원/주민
@@ -633,6 +637,26 @@ Object.assign(SCRIPTS, {
     Flags.set('zeros1');
     Audio2.playBGM(w.def.bgm);
     await say('(균열단을 막으려면 체육관 배지를 모으며 대륙 깊숙이 나아가야 한다!)');
+  },
+  // 스토리: 결정이 깨어나는 여파로 화산 아래 그란돈이 눈을 뜸. 붉은 구슬·쪽빛 구슬을 노리던 균열단 간부들의 말과 이어짐
+  async groudonWake(w) {
+    const P = w.player;
+    Flags.set('groudon_wake');   // 먼저 세움: 이벤트 도중 새로고침해도 그란돈은 화산지대에 남음
+    Audio2.cry('GROUDON');
+    await Game.flash(2);
+    await say(['쿠구구구구...!!', '화산지대 전체가 크게 흔들린다! 땅이 뜨겁게 달아오른다...!']);
+    const g = new Char({ id: 'r9_grunt', x: P.x + 3, y: P.y, sprite: 'trainer_' + T_GRUNT_M, dir: 'left', kind: 'npc', move: 'still' });
+    if (!w.map.passable(g.x, g.y, 'left') || w.charAt(g.x, g.y)) { g.x = P.x; g.y = P.y - 2; g.dir = 'down'; }
+    w.chars.push(g);
+    await emote(g, '!');
+    P.dir = g.dir === 'left' ? 'right' : 'up';
+    await say(['꼬, 꼬마?! 여기까지 쫓아온 거야?!','보스가 동쪽 "시원의 길"에서 결정을 깨우기 시작했거든.', '그 기운이 땅속까지 퍼져서... 화산 아래 잠들어 있던 "대지의 왕"이 눈을 떴다고!', '이, 이건 우리도 감당 못 해! 난 도망칠 거야!'], { speaker: VILLAIN + ' 조무래기' });
+    await walkSteps(g, g.dir === 'left' ? 'right' : 'up', 4, 4);
+    w.chars.splice(w.chars.indexOf(g), 1);
+    if (Bag.count('REDORB') || Player.party.some(m => m.item === 'REDORB')) await say('가방 속 붉은 구슬이 뜨겁게 빛나고 있다...!\n화산 깊은 곳의 무언가에 반응하는 것 같다.');
+    await say('(화산지대 어딘가에 그란돈이 나타났다! 균열단보다 먼저 진정시켜야 한다.)');
+    w.refreshEvents();
+    if (window.FieldSpots) FieldSpots.fix(w).catch(() => { });   // 새로 나타난 그란돈 자리 바로잡기 (나무·건물과 겹치지 않게)
   },
   async terapagos(w, c) {
     Flags.set('origin_done');
