@@ -257,10 +257,11 @@ const LEGENDS = [
   { sp: 'CELEBI', lv: 40, map: 'FOREST', at: [14, 11], cond: () => Flags.has('gsball'), hint: '오래된 사당이다. "시간을 넘는 방울"을 바치는 자리가 있다... (GS볼 필요)', mythical: true },
   // 스토리 전설: 배지 7개로 9번도로에 들어서면 균열단이 깨운 그란돈이 화산지대에 나타남 (예전엔 엔딩 후 균열 지대에서만)
   //   원시회귀는 붉은 구슬을 지니게 했을 때만 (엔딩 전에 원시그란돈 Lv.55 는 너무 강해서 강제 원시회귀 없음)
+  // 스토리 전설: 배지 6개로 8번도로에 들어서면 바다가 들끓으며 가이오가가 나타남 (그란돈과 짝, 예전엔 엔딩 후 균열 지대에서만)
+  { sp: 'KYOGRE', lv: 53, map: 'R8', cond: () => Flags.has('kyogre_wake'), hint: '', hideIf: () => !Flags.has('kyogre_wake') },
   { sp: 'GROUDON', lv: 55, map: 'R9', cond: () => Flags.has('groudon_wake'), hint: '', hideIf: () => !Flags.has('groudon_wake') },
   { sp: 'VOLCANION', lv: 55, map: 'MAGMA', cond: () => Player.badges.length >= 8, hint: '증기가 뿜어져 나온다... (배지 8개)', mythical: true },
   // --- 엔딩 후: 균열 지대 ---
-  { sp: 'KYOGRE', lv: 70, map: 'RIFT_SEA', cond: () => !!Bag.count('BLUEORB') || Player.party.some(m => m.item === 'BLUEORB'), hint: '깊은 바다가 무언가를 기다린다... (쪽빛 구슬 필요)', primal: true },
   { sp: 'RAYQUAZA', lv: 70, map: 'RIFT_SKY', cond: () => caughtAll('KYOGRE', 'GROUDON'), hint: '하늘의 왕은 바다와 대지의 왕이 진정될 때 내려온다. (가이오가·그란돈 포획)' },
   { sp: 'DEOXYS', lv: 65, map: 'RIFT_SKY', cond: () => caughtAll('RAYQUAZA'), hint: '운석의 파편이 빛나고 있다... (레쿠쟈 포획 후)', mythical: true },
   { sp: 'LUGIA', lv: 70, map: 'RIFT_SKY', cond: () => isNight(), hint: '은빛 날개는 밤에만 나타난다. (밤 20시~6시)' },
@@ -439,6 +440,8 @@ MAPS.LEAGUE.specials = (MAPS.LEAGUE.specials || []).concat([{ id: 'tower_master'
 }
 // 9번도로 화산지대: 균열단이 깨운 대지의 왕 (배지 7개, 서쪽 입구 근처를 지나면 한 번)
 MAPS.R9.triggers = (MAPS.R9.triggers || []).concat([{ x: 3, y: 0, w: 1, h: MAPS.R9.h || 30, cond: () => Player.badges.length >= 7 && !Flags.has('groudon_wake'), run: 'groudonWake' }]);
+// 8번도로 산호해안: 깨어난 바다의 왕 (배지 6개, 북쪽·남쪽 입구 근처 가로줄을 지나면 한 번)
+MAPS.R8.triggers = (MAPS.R8.triggers || []).concat([3, (MAPS.R8.h || 50) - 4].map(y => ({ x: 0, y, w: MAPS.R8.w || 32, h: 1, cond: () => Player.badges.length >= 6 && !Flags.has('kyogre_wake'), run: 'kyogreWake' })));
 // 라이벌 3차전 (바위산마을 북쪽)
 MAPS.PEAK.triggers = [{ x: MAPS.PEAK._cx - 1, y: 3, w: 4, h: 1, cond: () => Flags.has('rival2') && !Flags.has('rival3') && Player.badges.length >= 4, run: 'rival3' }];
 // 메가링 조수 (불씨마을 센터 앞), 각 마을 연구원/주민
@@ -639,6 +642,26 @@ Object.assign(SCRIPTS, {
     await say('(균열단을 막으려면 체육관 배지를 모으며 대륙 깊숙이 나아가야 한다!)');
   },
   // 스토리: 결정이 깨어나는 여파로 화산 아래 그란돈이 눈을 뜸. 붉은 구슬·쪽빛 구슬을 노리던 균열단 간부들의 말과 이어짐
+  // 스토리: 균열단이 쪽빛 구슬로 바다를 건드리고, 깨어나는 결정의 기운까지 더해져 가이오가가 눈을 뜸. 그란돈 이벤트(9번도로)의 앞 장
+  async kyogreWake(w) {
+    const P = w.player;
+    Flags.set('kyogre_wake');   // 먼저 세움: 이벤트 도중 새로고침해도 가이오가는 해안에 남음
+    Audio2.cry('KYOGRE');
+    await Game.flash(2);
+    await say(['쏴아아아아...!!', '갑자기 하늘이 어두워지고 거센 비가 쏟아진다! 바다가 크게 들끓고 있다...!']);
+    const f = new Char({ id: 'r8_fisher', x: P.x + 3, y: P.y, sprite: 'trainer_FISHERMAN', dir: 'left', kind: 'npc', move: 'still' });
+    if (!w.map.passable(f.x, f.y, 'left') || w.charAt(f.x, f.y)) { f.x = P.x; f.y = P.y - 2; f.dir = 'down'; }
+    w.chars.push(f);
+    await emote(f, '!');
+    P.dir = f.dir === 'left' ? 'right' : 'up';
+    await say(['이봐, 꼬마! 방금 바다 밑에서 엄청나게 큰 그림자가 떠올랐어!', '아까 검은 옷 입은 녀석들(균열단)이 쪽빛 구슬을 바다에 비추면서 "결정이 깨어나면 바다의 왕도 우리 것"이라고 떠들더니...', '전설 속 "바다의 왕"이 정말로 깨어난 거야! 이대로면 해안이 전부 잠겨 버린다고!'], { speaker: '낚시꾼' });
+    await walkSteps(f, f.dir === 'left' ? 'right' : 'up', 4, 4);
+    w.chars.splice(w.chars.indexOf(f), 1);
+    if (Bag.count('BLUEORB') || Player.party.some(m => m.item === 'BLUEORB')) await say(['가방 속 쪽빛 구슬이 차갑게 빛나고 있다...!', '바다의 무언가에 반응하는 것 같다.']);
+    await say('(해안 어딘가에 가이오가가 나타났다! 진정시켜야 한다.)');
+    w.refreshEvents();
+    if (window.FieldSpots) FieldSpots.fix(w).catch(() => { });   // 새로 나타난 가이오가 자리 바로잡기
+  },
   async groudonWake(w) {
     const P = w.player;
     Flags.set('groudon_wake');   // 먼저 세움: 이벤트 도중 새로고침해도 그란돈은 화산지대에 남음
@@ -650,7 +673,7 @@ Object.assign(SCRIPTS, {
     w.chars.push(g);
     await emote(g, '!');
     P.dir = g.dir === 'left' ? 'right' : 'up';
-    await say(['꼬, 꼬마?! 여기까지 쫓아온 거야?!','보스가 동쪽 "시원의 길"에서 결정을 깨우기 시작했거든.', '그 기운이 땅속까지 퍼져서... 화산 아래 잠들어 있던 "대지의 왕"이 눈을 떴다고!', '이, 이건 우리도 감당 못 해! 난 도망칠 거야!'], { speaker: VILLAIN + ' 조무래기' });
+    await say(['꼬, 꼬마?! 여기까지 쫓아온 거야?!','보스가 동쪽 "시원의 길"에서 결정을 깨우기 시작했거든.', '그 기운이 땅속까지 퍼져서... 바다의 왕에 이어 화산 아래 잠들어 있던 "대지의 왕"까지 눈을 떴다고!', '이, 이건 우리도 감당 못 해! 난 도망칠 거야!'], { speaker: VILLAIN + ' 조무래기' });
     await walkSteps(g, g.dir === 'left' ? 'right' : 'up', 4, 4);
     w.chars.splice(w.chars.indexOf(g), 1);
     if (Bag.count('REDORB') || Player.party.some(m => m.item === 'REDORB')) await say('가방 속 붉은 구슬이 뜨겁게 빛나고 있다...!\n화산 깊은 곳의 무언가에 반응하는 것 같다.');

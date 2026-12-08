@@ -165,7 +165,10 @@ class Char {
     if (this.aura) { ctx.save(); ctx.filter = 'drop-shadow(0 0 ' + (4 + 3 * Math.sin(Game.tick / 10)) + 'px ' + this.aura + ') drop-shadow(0 0 6px ' + this.aura + ')'; ctx.drawImage(im, sx, sy, fw, fh, dx, dy, fw, fh); ctx.restore(); }
     else ctx.drawImage(im, sx, sy, fw, fh, dx, dy, fw, fh);
     // 말풍선(!) 위치만 기억해 두고, 그리기는 World.draw 맨 마지막에 (벽·지붕 같은 위층 타일에 가려지지 않게)
-    this._emoteAt = this.emote ? [dx + fw / 2, dy - 6 + Math.min(0, this.emote.t - 8)] : null;
+    // 포켓몬 그림(따라오는 포켓몬·보이는 야생·필드 전설)은 칸 위쪽이 투명한 여백이라, 실제 그림의 맨 위 기준으로 띄움
+    //   (예전엔 그림 칸 맨 위 기준이라 '!'가 머리에서 한참 위에 떴음)
+    const top = this.emote && (this.follower || this.wild) ? opaqueTop(im, sx, sy, fw, fh) : 0;
+    this._emoteAt = this.emote ? [dx + fw / 2, dy + top - 2 + Math.min(0, this.emote.t - 8)] : null;
   }
   drawEmote(ctx) {
     if (!this.emote || !this._emoteAt || !this.visible) return;
@@ -173,6 +176,21 @@ class Char {
     drawWindow(ctx, ex - 14, ey - 30, 28, 30, CHOICE_SKIN);
     text(ctx, this.emote.c, ex, ey - 26, { size: 22, align: 'center', color: '#e03030', shadow: null });
   }
+}
+
+// 그림 한 칸에서 처음으로 불투명한 줄의 위치 (칸마다 한 번만 계산해 저장). 읽을 수 없으면 0
+const _opaqueTop = {};
+function opaqueTop(im, sx, sy, fw, fh) {
+  const k = im.src + '|' + sx + '|' + sy;
+  if (_opaqueTop[k] !== undefined) return _opaqueTop[k];
+  let t = 0;
+  try {
+    const c = document.createElement('canvas'); c.width = fw; c.height = fh;
+    const g = c.getContext('2d'); g.drawImage(im, sx, sy, fw, fh, 0, 0, fw, fh);
+    const d = g.getImageData(0, 0, fw, fh).data;
+    find: for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (d[(y * fw + x) * 4 + 3] > 0) { t = y; break find; }
+  } catch (e) { t = 0; }
+  return (_opaqueTop[k] = t);
 }
 
 // ---------------- 오버월드 ----------------
