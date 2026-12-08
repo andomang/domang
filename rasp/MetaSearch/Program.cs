@@ -330,7 +330,8 @@ app.Use(async (ctx, next) =>
 });
 
 // 아스테라 에셋(그래픽/사운드)은 배포 패키지에 넣지 않고 서버의 별도 폴더에서 바로 서빙
-// 게임 코드의 에셋 경로 '../Pokemon Another Red_PWT_250821/'가 /pokemon/ 기준으로 풀리므로 그 주소에 연결
+// 게임 코드의 에셋 경로 '../game/art/'가 /pokemon/_v버전/ 기준으로 풀려 /pokemon/game/art/ 가 되므로 그 주소에 연결
+// (예전 주소 /pokemon/Pokemon Another Red_PWT_250821/ 도 새 주소로 바꿔 줌: 예전 게임 코드가 남은 브라우저용)
 // 기본값: 라즈베리파이 SSD (/mnt/ssd/pokemon 아래에 원본 에셋 폴더를 그대로 둠)
 string asteraAssetPath = app.Configuration["Astera:AssetPath"] ?? "/mnt/ssd/pokemon/Pokemon Another Red_PWT_250821";
 // 에셋 버전: 파일 수 + 가장 최근 수정 시각 → 에셋 주소 뒤에 붙여서(?r=) 예전에 캐시된 응답(404 포함)을 쓰지 않게 함
@@ -346,7 +347,7 @@ if (Directory.Exists(asteraAssetPath))
     // 원본 에셋은 Windows에서 만들어져 파일 이름 대소문자/확장자가 코드와 다른 경우가 있음
     // (예: 코드는 Indoor.png, 실제 파일은 Indoor.PNG / 코드는 A_FLOW.png, 실제는 A_FLOW.jpg)
     // 리눅스는 대소문자를 구분하므로, 없는 파일을 요청하면 대소문자 무시 → 확장자 무시 순으로 실제 파일을 찾아 연결
-    const string assetPrefix = "/pokemon/Pokemon Another Red_PWT_250821/";
+    const string assetPrefix = "/pokemon/game/art/", oldAssetPrefix = "/pokemon/Pokemon Another Red_PWT_250821/";
     var exactIndex = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     var noExtIndex = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     foreach (var full in Directory.EnumerateFiles(asteraAssetPath, "*", SearchOption.AllDirectories))
@@ -359,6 +360,7 @@ if (Directory.Exists(asteraAssetPath))
     app.Use(async (ctx, next) =>
     {
         string path = ctx.Request.Path.Value ?? "";
+        if (path.StartsWith(oldAssetPrefix, StringComparison.Ordinal)) { path = assetPrefix + path[oldAssetPrefix.Length..]; ctx.Request.Path = path; }
         if (path.StartsWith(assetPrefix, StringComparison.Ordinal))
         {
             string rel = path[assetPrefix.Length..].Normalize(System.Text.NormalizationForm.FormC);
@@ -385,7 +387,7 @@ if (Directory.Exists(asteraAssetPath))
     app.UseStaticFiles(new StaticFileOptions
     {
         FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(asteraAssetPath),
-        RequestPath = "/pokemon/Pokemon Another Red_PWT_250821",
+        RequestPath = "/pokemon/game/art",
         ContentTypeProvider = types,
         // 에셋은 거의 바뀌지 않으므로 7일 캐시
         OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "public, max-age=604800"

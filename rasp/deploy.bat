@@ -4,7 +4,8 @@ REM Game source of truth is C:\2026\meta\pokemon. Only index.html and game\ are 
 REM Asset files are NOT deployed here; the server reads them from /mnt/ssd/pokemon on the Pi.
 if not exist C:\2026\meta\rasp\MetaSearch\wwwroot\pokemon mkdir C:\2026\meta\rasp\MetaSearch\wwwroot\pokemon
 copy /Y C:\2026\meta\pokemon\index.html C:\2026\meta\rasp\MetaSearch\wwwroot\pokemon\index.html >nul
-robocopy C:\2026\meta\pokemon\game C:\2026\meta\rasp\MetaSearch\wwwroot\pokemon\game /MIR /NJH /NJS /NFL /NDL >nul
+REM Original assets in game\art (Audio/Graphics/Fonts/Data) are excluded: the server serves them from its asset folder
+robocopy C:\2026\meta\pokemon\game C:\2026\meta\rasp\MetaSearch\wwwroot\pokemon\game /MIR /XD C:\2026\meta\pokemon\game\art\Audio C:\2026\meta\pokemon\game\art\Graphics C:\2026\meta\pokemon\game\art\Fonts C:\2026\meta\pokemon\game\art\Data /NJH /NJS /NFL /NDL >nul
 if %errorlevel% geq 8 (
     echo Game copy failed!
     pause

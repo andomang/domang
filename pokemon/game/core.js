@@ -4,7 +4,9 @@
 'use strict';
 
 // 어나더레드 에셋 폴더 위치 (index.html 기준 상대경로)
-const ASSET_ROOT = '../Pokemon Another Red_PWT_250821/';
+// 원작 에셋 위치: game/art/ (Audio·Graphics·Fonts·Data). 서버에서는 주소에 배포 버전(/pokemon/_v…/)이 붙으므로
+//   버전 밖의 /pokemon/game/art/ 로 읽어야 배포마다 800MB 를 새로 받지 않음 (서버가 넣는 astera-server 표시로 구분)
+const ASSET_ROOT = typeof document !== 'undefined' && document.querySelector('meta[name="astera-server"]') ? '../game/art/' : 'game/art/';
 const SCREEN_W = 512, SCREEN_H = 384, TILE = 32;
 
 const GD = window.GAMEDATA;
@@ -90,6 +92,7 @@ function drawMonSprite(ctx, kind, species, shiny, cx, by, scale, frameTick, opts
   ctx.save();
   if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
   if (opts.flash) ctx.filter = 'brightness(3)';
+  else if (opts.bright) ctx.filter = 'brightness(' + opts.bright + ')';   // 기술 연출 중 번쩍임·어두워짐
   else if (opts.glow) ctx.filter = 'drop-shadow(0 0 4px ' + opts.glow + ') drop-shadow(0 0 8px ' + opts.glow + ')';
   ctx.drawImage(im, f * fh, 0, fh, fh, Math.round(cx - w / 2), Math.round(by - h), Math.round(w), Math.round(h));
   ctx.restore();

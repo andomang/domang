@@ -597,6 +597,7 @@ Object.assign(Battle.prototype, {
   async setTerrain(t) {
     if (this.field.terrain === t) return false;
     this.field.terrain = t; this.field.terrainT = 5;
+    await this.playCommonAnim(t.charAt(0) + t.slice(1).toLowerCase() + 'Terrain', 'p');   // ElectricTerrain 등
     await this.say(TERRAIN_START[t]);
     // 일렉트릭필드·미스트필드: 땅에 있는 잠든 포켓몬은 그대로 (원작도 새로 잠들지 않게만 함)
     return true;
@@ -1097,7 +1098,7 @@ Object.assign(Battle.prototype, {
     if (md.c === 2 && !selfTarget && target.v.sub > 0 && !isSound(md) && !h.bypassSub && this.ab(user) !== 'INFILTRATOR') { await this.say(failMsg); await this.moveFailed(c); return; }
     // ----- 변화 기술 -----
     if (md.c === 2) {
-      await this.playAnim(md.t, selfTarget ? side : tside, 2);
+      await this.playAnim(md.t, selfTarget ? side : tside, 2, moveId, side);
       const ok = await this.statusEffect(user, target, md, f);
       if (ok === false) { await this.say(failMsg); await this.moveFailed(c); }
       else if (ok === null) await this.moveFailed(c);
@@ -1139,7 +1140,7 @@ Object.assign(Battle.prototype, {
       c.hit = i;
       if (target.mon.fainted || user.mon.fainted) break;
       if (i > 0 && h.perHitAcc && !this.alwaysHits(c) && !this.accRoll(c)) break;
-      await this.playAnim(md.t, tside, md.c);
+      await this.playAnim(md.t, tside, md.c, moveId, side);
       const r = this.calcDamage(user, target, md, f);
       if (target.v.sub > 0 && !bypassSub) {
         const d = Math.min(r.dmg, target.v.sub); target.v.sub -= d; subHit = true;
@@ -1371,9 +1372,9 @@ Object.assign(Battle.prototype, {
       if (b.v.ingrain && m.hp < m.maxhp && !b.v.healBlock) { if (await this.heal(b, Math.max(1, Math.floor(m.maxhp / 16)))) await this.say(jEun(b.name) + ' 뿌리로 양분을 흡수했다!'); }
       if (!guard) {
         if (this.ab(b) === 'POISONHEAL' && (m.status === 'PSN' || m.status === 'TOX')) { if (await this.heal(b, Math.floor(m.maxhp / 8))) await this.abPop(b, '독으로 체력을 회복했다!'); }
-        else if (m.status === 'BRN') { await this.say(jEun(b.name) + ' 화상 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp / 16))); }
-        else if (m.status === 'PSN') { await this.say(jEun(b.name) + ' 독에 의한 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp / 8))); }
-        else if (m.status === 'TOX') { b.v.toxic = (b.v.toxic || 1); await this.say(jEun(b.name) + ' 독에 의한 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp * Math.min(15, b.v.toxic) / 16))); b.v.toxic++; }
+        else if (m.status === 'BRN') { await this.playCommonAnim('Burn', this.sideOf(b)); await this.say(jEun(b.name) + ' 화상 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp / 16))); }
+        else if (m.status === 'PSN') { await this.playCommonAnim('Poison', this.sideOf(b)); await this.say(jEun(b.name) + ' 독에 의한 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp / 8))); }
+        else if (m.status === 'TOX') { await this.playCommonAnim('Toxic', this.sideOf(b)); b.v.toxic = (b.v.toxic || 1); await this.say(jEun(b.name) + ' 독에 의한 데미지를 입었다!'); await this.damage(b, Math.max(1, Math.floor(m.maxhp * Math.min(15, b.v.toxic) / 16))); b.v.toxic++; }
         if (m.fainted) continue;
         if (b.v.seeded && o && !o.mon.fainted) {
           const d = await this.damage(b, Math.max(1, Math.floor(m.maxhp / 8)));

@@ -480,10 +480,10 @@ class SummaryScreen extends Win {
   // 개체값 육각형: 꼭짓점 순서는 위에서 시계 방향으로 HP·공격·방어·스피드·특방·특공 (원작 판정 화면과 같은 배치)
   //   31(최고)인 능력치는 금색, 가운데에 31 개수(1V~6V)
   drawIvHex(ctx, m) {
-    const cx = 112, cy = 238, R = 64, order = [0, 1, 2, 5, 4, 3];
+    const cx = 367, cy = 196, R = 72, order = [0, 1, 2, 5, 4, 3];
     const pt = (k, r) => { const a = -Math.PI / 2 + k * Math.PI / 3; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
     // 게임 그림(2배 확대 픽셀)에 맞게: 절반 해상도 버퍼에 안티에일리어싱 없이 점을 찍고 2배로 키워 그림
-    const X0 = 6, Y0 = 120, W = 106, H = 129;
+    const X0 = 228, Y0 = 76, W = 139, H = 147;   // 오른쪽 노트 칸(bg_2) 크기의 절반
     const c = this._ivc || (this._ivc = Object.assign(document.createElement('canvas'), { width: W, height: H }));
     const g = c.getContext('2d'), id = g.createImageData(W, H), px = id.data;
     const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -509,7 +509,6 @@ class SummaryScreen extends Win {
         for (;;) { put(x0, y0, col); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
       });
     };
-    fill([[0, 0], [W, 0], [W, H], [0, H]], '#f8f8f0');                    // 그림 자리를 덮는 바탕
     fill(hp(R), '#e0e0d8'); edge(hp(R / 2), '#c8c8c0');                   // 바깥 칸 + 절반 눈금
     const ivP = hp(k => R * Math.max(2, m.ivs[order[k]]) / 31);           // 개체값 모양 (0 이어도 점이 안 되게 최소 2)
     fill(ivP, '#78b0f8'); edge(hp(R), '#a0a098'); edge(ivP, '#3070d0');
@@ -570,7 +569,7 @@ class SummaryScreen extends Win {
   }
   draw(ctx) {
     const m = this.mon, d = m.data;
-    const bg = this.opt.learn ? 'bg_learnmove' : ['bg_1', 'bg_3', 'bg_4', 'bg_3'][this.page];
+    const bg = this.opt.learn ? 'bg_learnmove' : ['bg_1', 'bg_3', 'bg_4', 'bg_2'][this.page];
     drawImg(ctx, 'Graphics/UI/Summary/' + bg + '.png', 0, 0) || (ctx.fillStyle = '#ddd', ctx.fillRect(0, 0, 512, 384));
     const titles = ['포켓몬 정보', '능력치', '기술', '개체값'];
     text(ctx, this.opt.learn ? '기술 배우기' : titles[this.page], 10, 8, { size: 24, ...WHITE_TEXT });
@@ -584,8 +583,7 @@ class SummaryScreen extends Win {
       drawMonIcon(ctx, m.species, m.shiny, 150, 50, Game.tick);
     } else if (this.page === 2) {
       drawMonIcon(ctx, m.species, m.shiny, 46, 120, Game.tick);
-    } else if (this.page === 3) this.drawIvHex(ctx, m);
-    else drawMonSprite(ctx, 'Front', m.species, m.shiny, 104, 270, 2, Game.tick, { sizeMul: 0.85 });
+    } else drawMonSprite(ctx, 'Front', m.species, m.shiny, 104, 270, 2, Game.tick, { sizeMul: 0.85 });
     if (m.shiny) drawImg(ctx, 'Graphics/UI/shiny.png', 2, 134);
     if (!this.opt.learn) drawStatusIcon(ctx, m.fainted ? 'FNT' : m.status, 124, 100);
     if (this.opt.learn) { this.drawLearn(ctx, m); return; }
@@ -635,18 +633,11 @@ class SummaryScreen extends Win {
       if (im) ctx.drawImage(im, 0, 0, im.width, im.height, 362, 372, Math.floor(128 * m.expProgress()), im.height);
       if (m.metMap) text(ctx, m.metMap + ' (Lv.' + m.metLevel + ')', 12, 352, { size: 16, color: '#404040', shadow: '#c0c0c0' });
     } else if (this.page === 3) {
-      // 개체값 (테스터 건의: 능력치별 개체값과 몇 V 인지). 오른쪽 칸은 능력치 화면과 같은 줄에 값 + 원작 판정 말
-      const ys = [82, 126, 158, 190, 222, 254];
-      const judge = iv => iv === 31 ? '최고' : iv >= 29 ? '훌륭' : iv >= 26 ? '대단' : iv >= 16 ? '상당' : iv >= 1 ? '괜찮음' : '별로';
-      STAT_NAMES.forEach((s, i) => {
-        const iv = m.ivs[i], best = iv === 31;
-        text(ctx, s, 248, ys[i], { size: 22, ...WHITE_TEXT });
-        text(ctx, judge(iv), 400, ys[i], { size: 18, align: 'right', color: best ? '#d89000' : '#404040', shadow: best ? '#f8e080' : '#c0c0c0' });
-        text(ctx, String(iv), 456, ys[i], { size: 22, align: 'right', color: best ? '#d89000' : '#404040', shadow: best ? '#f8e080' : '#c0c0c0' });
-      });
+      // 개체값 (테스터 건의: 능력치별 개체값과 몇 V 인지). 두 번째 탭(노트 칸 배경)에 육각형 + 아래 줄에 V 수·합계
+      this.drawIvHex(ctx, m);
       const v = m.ivs.filter(x => x === 31).length;
-      text(ctx, v + 'V', 224, 290, { size: 22, color: v ? '#f8d030' : '#f8f8f8', shadow: '#383838' });
-      text(ctx, '합계 ' + m.ivs.reduce((a, b) => a + b, 0) + ' / 186 (최고 31 × 6)', 224, 324, { size: 18, color: '#404040', shadow: '#c0c0c0' });
+      text(ctx, v + 'V', 240, 334, { size: 22, color: v ? '#d89000' : '#404040', shadow: v ? '#f8e080' : '#c0c0c0' });
+      text(ctx, '합계 ' + m.ivs.reduce((a, b) => a + b, 0) + ' / 186', 494, 336, { size: 20, align: 'right', color: '#404040', shadow: '#c0c0c0' });
     } else {
       // 능력치
       const ys = [82, 126, 158, 190, 222, 254];

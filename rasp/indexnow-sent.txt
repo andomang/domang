@@ -17,6 +17,7 @@ https://domang.org/notes/astera-form-items
 https://domang.org/notes/astera-guest-parcels
 https://domang.org/notes/astera-iv-hexagon
 https://domang.org/notes/astera-kyogre-story
+https://domang.org/notes/astera-move-animations
 https://domang.org/notes/astera-move-effect-load
 https://domang.org/notes/astera-move-engine
 https://domang.org/notes/astera-pc-anywhere

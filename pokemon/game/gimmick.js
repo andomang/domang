@@ -129,6 +129,7 @@ Object.assign(Battle.prototype, {
   async setWeather(w, turns = 5) {
     if (this.weather && (this.weather.type === 'HSUN' || this.weather.type === 'HRAIN') && !w.startsWith('H')) return;
     this.weather = { type: w, turns };
+    await this.playCommonAnim({ SUN: 'Sun', RAIN: 'Rain', SAND: 'Sandstorm', HAIL: 'Hail', SNOW: 'Snow', HSUN: 'HarshSun', HRAIN: 'HeavyRain' }[w], 'p');
     await this.say(WEATHER_NAME[w]);
   },
   weatherMod(type) {

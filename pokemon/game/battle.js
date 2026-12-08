@@ -65,8 +65,6 @@ class Battle {
     this.trainerSlide = { p: 0, f: 0, showP: true, showF: !this.wild, pFrame: 0 };
     this.boxes = { p: false, f: false };
     this.anim = null; this.ball = null;
-    // 기술 이펙트 그림을 전투 시작 때 미리 받기 시작 (예전엔 처음 쓰는 타입마다 받는 중이라 이펙트가 안 보였음 — 테스터 제보)
-    new Set([...Object.values(ANIM_BY_TYPE), '028-State01']).forEach(sh => img('Graphics/Animations/' + sh + '.png'));
     this.participants = new Set();
     this.runAttempts = 0;
     this.screens = { p: { reflect: 0, light: 0 }, f: { reflect: 0, light: 0 } };   // 벽은 그 편에 5턴 (교체해도 남음)
@@ -79,9 +77,12 @@ class Battle {
     this.moveStateInit();   // 필드·편 상태·턴 번호 (moves.js)
   }
   // ---------- 그리기 ----------
-  update() { this.tick++; }
+  update() { this.tick++; if (this.quakeT > 0) this.quakeT--; }
   draw(ctx) {
     const t = this.tick;
+    // 화면 흔들림 (강한 공격이 맞을 때, moveanim.js): 전투 장면만 흔들고 HP 칸은 그대로
+    ctx.save();
+    if (this.quakeT > 0) { const k = this.quakeP * this.quakeT / this.quakeL; ctx.translate(Math.round((Math.random() * 2 - 1) * k), Math.round((Math.random() * 2 - 1) * k * 0.6)); }
     drawImg(ctx, 'Graphics/Battlebacks/' + this.bg + '_bg.png', 0, 0) || (ctx.fillStyle = '#8cc8f0', ctx.fillRect(0, 0, 512, 288));
     if (this.o.raid === 'dyna') { ctx.fillStyle = 'rgba(200,0,60,' + (0.12 + 0.06 * Math.sin(t / 15)) + ')'; ctx.fillRect(0, 0, 512, 288); }
     if (this.o.legend) { ctx.fillStyle = 'rgba(40,0,80,0.18)'; ctx.fillRect(0, 0, 512, 288); }
@@ -89,10 +90,11 @@ class Battle {
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.beginPath(); ctx.ellipse(384, 176, 92, 22, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(128, 300, 120, 24, 0, 0, Math.PI * 2); ctx.fill();
+    this.drawAnimLayer(ctx, 0);   // 기술 연출: 포켓몬 뒤 (배경 그림 등)
     // 상대 포켓몬
     const fs = this.sprites.f;
     if (this.f && fs.visible) {
-      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y, 2 * fs.scale, t, { alpha: fs.alpha, flash: fs.flash, glow: fs.glow, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, fs.scale > 1.2 ? 250 : 210) });
+      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y, 2 * fs.scale, t, { alpha: fs.alpha, flash: fs.flash, glow: fs.glow, bright: fs.bright, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, fs.scale > 1.2 ? 250 : 210) });
     }
     // 상대 트레이너
     if (this.trainerSlide.showF && this.trainer) {
@@ -103,7 +105,7 @@ class Battle {
     // 내 포켓몬
     const ps = this.sprites.p;
     if (this.p && ps.visible) {
-      drawMonSprite(ctx, 'Back', this.p.mon.species, this.p.mon.shiny, 128 + ps.x, 312 + ps.y, 2.6 * ps.scale, t, { alpha: ps.alpha, flash: ps.flash, glow: ps.glow, sizeMul: this.sizeMul(this.p.mon, 'Back', 2.6 * ps.scale, ps.scale > 1.2 ? 270 : 250) });
+      drawMonSprite(ctx, 'Back', this.p.mon.species, this.p.mon.shiny, 128 + ps.x, 312 + ps.y, 2.6 * ps.scale, t, { alpha: ps.alpha, flash: ps.flash, glow: ps.glow, bright: ps.bright, sizeMul: this.sizeMul(this.p.mon, 'Back', 2.6 * ps.scale, ps.scale > 1.2 ? 270 : 250) });
     }
     // 내 트레이너 뒷모습
     if (this.trainerSlide.showP) {
@@ -129,7 +131,9 @@ class Battle {
         }
       }
     }
+    this.drawAnimLayer(ctx, 1);   // 기술 연출: 포켓몬 앞
     this.drawWeather(ctx);
+    ctx.restore();
     // 데이터 박스
     if (this.boxes.f && this.f) this.drawFoeBox(ctx);
     if (this.boxes.p && this.p) this.drawPlayerBox(ctx);
@@ -231,22 +235,7 @@ class Battle {
     for (let i = 0; i < 6; i++) { s.visible = i % 2 === 1; await frames(3); }
     s.visible = true;
   }
-  async playAnim(type, targetSide, category) {
-    const sheet = type === 'MEGA' ? 'GEN8- MegaEvolution' : category === 2 ? '028-State01' : (ANIM_BY_TYPE[type] || '003-Attack01');
-    if (type === 'MEGA') category = 2;
-    const tgt = category === 2 ? (targetSide) : targetSide;
-    const x = tgt === 'f' ? 384 : 128, y = tgt === 'f' ? 130 : 250;
-    // 공격자가 앞으로 살짝 이동
-    const att = this.sprites[tgt === 'f' ? 'p' : 'f'];
-    if (category !== 2) { for (let i = 0; i < 4; i++) { att.x += tgt === 'f' ? 6 : -6; await frames(1); } for (let i = 0; i < 4; i++) { att.x -= tgt === 'f' ? 6 : -6; await frames(1); } }
-    // 아직 받는 중이면 최대 1초 기다림 (예전 8프레임은 너무 짧아 첫 사용 때 거의 항상 건너뜀)
-    for (let w = 0; w < 60 && !imgReady('Graphics/Animations/' + sheet + '.png'); w++) await frames(1);
-    const im = img('Graphics/Animations/' + sheet + '.png');
-    const n = im ? Math.min(20, Math.floor(im.width / 192) * Math.floor(im.height / 192)) : 6;
-    this.anim = { sheet, x, y, t: 0 };
-    for (let i = 0; i < n * 3; i++) { this.anim.t = i; await frames(1); }   // 한 장에 3프레임 (예전 2프레임은 0.3초로 너무 빨리 지나감)
-    this.anim = null;
-  }
+  // 기술 연출(playAnim)은 moveanim.js
   async sendOut(side, mon, first) {
     const b = new Battler(mon, side === 'p' ? 'player' : 'foe');
     b.isWild = this.wild && side === 'f';
@@ -483,6 +472,7 @@ class Battle {
     const side = b === this.p ? 'p' : 'f';
     amt = Math.min(amt, b.mon.maxhp - b.mon.hp);
     if (amt <= 0) return 0;
+    await this.playCommonAnim('HealthUp', side);   // 원작 회복 연출 (moveanim.js)
     b.mon.hp += amt;
     await this.tweenHP(side, b.mon.hp);
     return amt;
@@ -498,6 +488,7 @@ class Battle {
     if (fromFoe && (ba === 'DEFIANT' || ba === 'COMPETITIVE')) setTimeout(() => { }, 0), b.v.defiant = ba;
     if (n > 0 && ba === 'CONTRARY') n = -n; else if (n < 0 && ba === 'CONTRARY') n = -n;
     if (ba === 'SIMPLE') n *= 2;
+    let animed = false;   // 능력 변화 연출은 한 번만
     for (const k of stats) {
       const cur = b.st[k];
       const nv = clamp(cur + n, -6, 6);
@@ -505,6 +496,7 @@ class Battle {
       if (nv === cur) { if (!silentFail) await this.say(b.name + '의 ' + nm + J.eunneun(nm).slice(nm.length) + ' 더 이상 ' + (n > 0 ? '올라가지 않는다!' : '떨어지지 않는다!')); continue; }
       b.st[k] = nv; any = true;
       if (b.tt) { if (nv > cur) b.tt.statUp = true; else b.tt.statDown = true; }   // 질투의불꽃·분풀이 판정용
+      if (!animed) { animed = true; await this.playCommonAnim(n > 0 ? 'StatUp' : 'StatDown', this.sideOf(b)); }
       Audio2.se(n > 0 ? 'Battle ability' : 'Battle damage weak', 0.6);
       const deg = Math.abs(n) >= 3 ? '매우 크게 ' : (Math.abs(n) === 2 ? '크게 ' : '');
       await this.say(b.name + '의 ' + J.iga(nm) + ' ' + deg + (n > 0 ? '올라갔다!' : '떨어졌다!'));
@@ -519,7 +511,7 @@ class Battle {
       if (b.v.confuse > 0) { if (fromStatusMove) await this.say(b.name + J.eunneun(b.name).slice(b.name.length) + ' 이미 혼란에 빠져 있다!'); return false; }
       if (this.sf && this.sf[this.sideOf(b)].safeguard && this._actor && this._actor !== b) { if (fromStatusMove) await this.say(jEun(b.name) + ' 신비의부적에 보호받고 있다!'); return false; }
       if (this.field && this.field.terrain === 'MISTY' && this.grounded(b)) { if (fromStatusMove) await this.say(jEun(b.name) + ' 미스트필드에 보호받고 있다!'); return false; }
-      b.v.confuse = 2 + rand(4); await this.say(b.name + J.eunneun(b.name).slice(b.name.length) + ' 혼란에 빠졌다!'); return true;
+      b.v.confuse = 2 + rand(4); await this.playCommonAnim('Confusion', this.sideOf(b)); await this.say(b.name + J.eunneun(b.name).slice(b.name.length) + ' 혼란에 빠졌다!'); return true;
     }
     // 헤롱헤롱: 성별이 반대인 상대에게만, 둔감은 안 걸림. 건 상대가 나가 있으면 풀림 (moves.js canAct)
     if (st === 'ATTRACT') {
@@ -528,6 +520,7 @@ class Battle {
       if (!src || src === b || !this.oppositeGender(src, b) || b.v.attract) return false;
       if (this.ab(b) === 'OBLIVIOUS') { await this.abPop(b, b.name + '에게는 효과가 없다!'); return null; }
       b.v.attract = src;
+      await this.playCommonAnim('Attract', this.sideOf(b));
       await this.say(jEun(b.name) + ' 헤롱헤롱해졌다!');
       // 빨간실: 지닌 포켓몬이 헤롱헤롱해지면 상대도 헤롱헤롱
       if (b.mon.item === 'DESTINYKNOT' && !src.v.attract && this.ab(src) !== 'OBLIVIOUS') { src.v.attract = b; await this.say(jEun(src.name) + ' 빨간실 때문에 헤롱헤롱해졌다!'); }
@@ -550,6 +543,7 @@ class Battle {
     m.status = st;
     if (st === 'SLP') m.sleepTurns = 2 + rand(3);
     if (st === 'TOX') b.v.toxic = 1;
+    await this.playCommonAnim({ PSN: 'Poison', TOX: 'Toxic', BRN: 'Burn', PAR: 'Paralysis', SLP: 'Sleep', FRZ: 'Frozen' }[st], this.sideOf(b));
     const msgs = { PSN: '독에 걸렸다!', TOX: '맹독을 입었다!', BRN: '화상을 입었다!', PAR: '마비되어 기술이 나오기 어려워졌다!', SLP: '잠들어 버렸다!', FRZ: '얼어붙었다!' };
     await this.say(b.name + J.eunneun(b.name).slice(b.name.length) + ' ' + msgs[st]);
     return true;

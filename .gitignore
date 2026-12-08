@@ -56,3 +56,9 @@ DESIGN.md
 graphify-out/
 .impeccable/
 .cursor/
+
+# 아스테라 원작 에셋 (게임 폴더 안에 두지만 저장소·배포 패키지에는 넣지 않음, 서버 에셋 폴더로 따로 올림)
+pokemon/game/art/Audio/
+pokemon/game/art/Graphics/
+pokemon/game/art/Fonts/
+pokemon/game/art/Data/

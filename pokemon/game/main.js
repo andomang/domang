@@ -706,6 +706,8 @@ async function startBattle(o) {
   const w = Game.world;
   const mapBGM = w && w.def.bgm;
   Audio2.playBGM(o.bgm || (o.type === 'wild' ? 'HGSS Battle' : 'Battle trainer'));
+  // 기술 연출 미리 받기: 화면 전환이 도는 동안 양쪽 포켓몬 기술 연출을 받기 시작 (moveanim.js)
+  Player.party.concat(o.foe || []).forEach(m => MoveAnim.prefetch(m));
   await battleTransition();
   const b = new Battle({ ...o, bg: o.bg || (w && w.def.battleBg) || 'field' });
   // 필요한 이미지 미리 로드
@@ -1214,6 +1216,8 @@ async function introFlow() {
   await say('...!\n(오늘은 한별 박사님께 포켓몬을 받기로 한 날이다!)');
 }
 function startWorld(key, x, y, dir) {
+  // 게임을 시작·이어할 때 파티 기술 연출을 뒤에서 미리 받아 둠 (첫 전투부터 바로 나오게, 맵 로딩과 겹치지 않게 3초 뒤)
+  setTimeout(() => Player.party.forEach(m => MoveAnim.prefetch(m)), 3000);
   const w = Game.world = new World();
   Game.scene = w;
   w.load(key, x, y, dir);
