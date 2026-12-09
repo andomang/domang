@@ -27,6 +27,8 @@ const Online = {
   retry: 0,            // 다시 연결까지 기다릴 시간(초), 실패할수록 늘어남
   replaced: false,     // 다른 탭에서 접속해 이 탭은 밀려남 → 새로고침 전까지 다시 연결 안 함
   lastRoom: '',
+  count: 0,            // 지금 접속한 사람 수 (서버가 들어오고 나갈 때마다 알려 줌)
+  whoRes: null,        // 관리자 도구: 온라인 유저 목록 기다리는 중
   get on() { return Server.enabled && !!Account.user && !this.replaced && Player.options.others !== false; },
 
   // 지금 맵 이름: 포켓몬센터·마트는 모든 마을이 같은 실내 맵이라 "실내@바깥맵" 으로 구분
@@ -43,15 +45,24 @@ const Online = {
     ws.onmessage = e => { try { this.recv(JSON.parse(e.data)); } catch (err) { } };
     ws.onclose = e => {
       if (this.ws !== ws) return;
-      this.ws = null; this.ghosts.clear();
+      this.ws = null; this.ghosts.clear(); this.count = 0;
+      if (typeof Pvp !== 'undefined' && Pvp.active) Pvp.recv({ t: 'bye' });   // 대전 중 내 연결이 끊김 → 대전 끝 (pvp.js)
       if (e.code === 4000) { this.replaced = true; return; }
       // 끊기면 2초 → 4초 → … 최대 60초 뒤 다시 연결 (서버 재시작·잠깐 끊긴 인터넷)
       this.retry = Math.min(60, (this.retry || 1) * 2);
       setTimeout(() => this.connect(), this.retry * 1000);
     };
   },
+  // 관리자 도구: 온라인 유저 목록 [{id, n, m(맵), x, y}] (관리자가 아니면 서버가 대답하지 않아 3초 뒤 빈 목록)
+  who() {
+    if (!this.ws || this.ws.readyState !== 1) return Promise.resolve([]);
+    return new Promise(res => {
+      this.whoRes = res; this.ws.send(JSON.stringify({ t: 'who' }));
+      setTimeout(() => { if (this.whoRes === res) { this.whoRes = null; res([]); } }, 3000);
+    });
+  },
   close() {
-    const ws = this.ws; this.ws = null; this.ghosts.clear();
+    const ws = this.ws; this.ws = null; this.ghosts.clear(); this.count = 0;
     if (ws) ws.close();
   },
 
@@ -59,6 +70,8 @@ const Online = {
     if (j.t === 'all') { this.ghosts.clear(); j.list.forEach(p => this.place(p)); }
     else if (j.t === 'pos') this.place(j);
     else if (j.t === 'leave') this.ghosts.delete(j.id);
+    else if (j.t === 'cnt') this.count = j.n | 0;
+    else if (j.t === 'who' && this.whoRes) { this.whoRes(j.list || []); this.whoRes = null; }
   },
   // 위치 받기: 바로 옆 칸이면 걸어가는 모습으로, 멀면 순간 이동
   place(p) {
@@ -97,6 +110,47 @@ const Online = {
   }
 };
 
+// 필드 오른쪽 위: 접속 인원 (연결돼 있을 때만, 다른 창이 없을 때)
+{
+  const _draw = World.prototype.draw;
+  World.prototype.draw = function (ctx) {
+    _draw.call(this, ctx);
+    if (!Online.ws || !Online.count || Game.scene !== this || Game.ui.length) return;
+    const s = '접속 ' + Online.count + '명', w = textW(ctx, s, 16) + 30;
+    ctx.fillStyle = 'rgba(16,24,48,0.72)'; ctx.fillRect(SCREEN_W - 8 - w, 8, w, 24);
+    ctx.fillStyle = '#58d068'; ctx.beginPath(); ctx.arc(SCREEN_W - w + 4, 20, 4, 0, Math.PI * 2); ctx.fill();   // 초록 점 = 온라인
+    text(ctx, s, SCREEN_W - 14, 11, { size: 16, align: 'right', color: '#f8f8f8', shadow: '#000' });
+  };
+}
+
 if (Server.enabled) {
   Server.ready.then(() => setInterval(() => Online.tick(), 100));
+}
+
+// ── 관리자 도구(panel.js)용: 온라인 유저의 맵 이름 / 그 사람 옆으로 순간이동 ──
+// 맵 값은 "맵키" 또는 실내면 "실내키@바깥맵키" (online.js room())
+function onlineMapName(room) {
+  const [k, out] = String(room).split('@');
+  const d = MAPS[k] || INTERIOR_DEFS[k], o = out && MAPS[out];
+  return (d ? d.name : k) + (o ? ' · ' + o.name : '');
+}
+function onlineWarp(u) {
+  const w = Game.world, [k, out] = String(u.m).split('@');
+  if (!w || !(MAPS[k] || INTERIOR_DEFS[k])) return false;
+  // 실내: 문을 나서면 그 사람이 있는 마을로 나오게 돌아갈 곳을 바깥 맵으로 (포켓몬센터가 있으면 그 앞, 없으면 기본 위치)
+  if (INTERIOR_DEFS[k] && out && MAPS[out]) {
+    const d = MAPS[out], pc = typeof flySpot === 'function' && (d.stamps || []).some(s => s[0] === 'pc');
+    const [x, y] = pc ? flySpot(out) : (d.spawn || [Math.floor(d.rows[0].length / 2), Math.floor(d.rows.length / 2)]);
+    Player.returnPoint = { map: out, x, y };
+  }
+  w.load(k, u.x, u.y, 'down');
+  // 그 사람과 같은 칸이면 겹쳐 보이니 바로 옆 빈칸으로 (아래·오른쪽·왼쪽·위 순)
+  const m = w.map, p = w.player;
+  for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    const nx = u.x + dx, ny = u.y + dy;
+    if (m.passable(nx, ny, 'down') && m.passable(nx, ny, 'up') && !w.charAt(nx, ny)) { p.x = nx; p.y = ny; p.dir = OPP[dx ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')]; break; }
+  }
+  Player.x = p.x; Player.y = p.y;
+  w.setupFollower(true); w.updateCamera();
+  return true;
 }

@@ -74,7 +74,7 @@ Object.assign(Battle.prototype, {
     const n = Math.round(8 + Math.min(14, (pow || 40) / 8) + (eff > 1 ? 8 : 0)), sp = eff > 1 ? 1.35 : 1;
     this.parts = this.parts || [];
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = (1.5 + Math.random() * 3) * sp, life = 16 + rand(14);
+      const a = Math.random() * Math.PI * 2, v = (1.5 + Math.random() * 3) * sp, life = 16 + Math.floor(Math.random() * 14);   // 연출이라 전투 확률(rand)을 쓰지 않음 (대전 결과가 어긋나지 않게)
       this.parts.push({ x: cx + (Math.random() - 0.5) * 30, y: cy + (Math.random() - 0.5) * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, life, L: life,
         col: Math.random() < 0.3 ? [255, 255, 255] : col, s: Math.random() < 0.5 ? 4 : 2 });
     }

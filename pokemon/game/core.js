@@ -326,8 +326,23 @@ function drawCursorArrow(ctx, x, y) {
 }
 
 // ---------------- 유틸 ----------------
-const rand = n => Math.floor(Math.random() * n);
-const chance = p => Math.random() < p;
+// 확률: 평소엔 Math.random. 대전(pvp.js) 중에는 두 사람이 같은 시작값(seed)에서 같은 순서로 뽑아 결과가 똑같아짐
+//   전투 계산에 쓰는 확률은 반드시 rnd()/rand()/chance()/pick() 를 씀. 화면 연출(파편·흔들림)은 Math.random 을 써야
+//   기기 속도마다 호출 횟수가 달라도 전투 결과가 어긋나지 않음
+const RNG = {
+  s: null,                                  // null = 평소 (Math.random)
+  seed(n) { this.s = n >>> 0; },
+  off() { this.s = null; },
+  next() {                                  // mulberry32: 짧고 빠른 32비트 의사 난수
+    let t = (this.s = (this.s + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+};
+const rnd = () => RNG.s === null ? Math.random() : RNG.next();
+const rand = n => Math.floor(rnd() * n);
+const chance = p => rnd() < p;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = arr => arr[rand(arr.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));

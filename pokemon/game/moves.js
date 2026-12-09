@@ -130,7 +130,7 @@ fx('ProtectUserFromDamagingMovesSilkTrap', protect('silk'));
 fx('ProtectUserFromDamagingMovesObstruct', protect('obstruct'));
 fx('ProtectUserBurningBulwark', protect('bulwark'));
 fx('ProtectUserEvenFromDynamaxMoves', protect('max'));
-fx('UserEnduresFaintingThisTurn', { fail: c => !c.b.lastToAct(c.u), status: async c => { const b = c.b, u = c.u, n = u.v.protectCount || 0; if (Math.random() >= 1 / Math.pow(3, n)) { u.v.protectCount = 0; return false; } u.v.protectCount = n + 1; u.v.endure = true; await b.say(jEun(u.name) + ' 버티기 태세에 들어갔다!'); return true; } });
+fx('UserEnduresFaintingThisTurn', { fail: c => !c.b.lastToAct(c.u), status: async c => { const b = c.b, u = c.u, n = u.v.protectCount || 0; if (rnd() >= 1 / Math.pow(3, n)) { u.v.protectCount = 0; return false; } u.v.protectCount = n + 1; u.v.endure = true; await b.say(jEun(u.name) + ' 버티기 태세에 들어갔다!'); return true; } });
 // 우리 편 전체를 지키는 기술 (싱글에선 사용자만)
 fx('ProtectUserSideFromStatusMoves', { status: async c => { c.b.sf[c.side].crafty = true; await c.b.say((c.side === 'p' ? '우리 편' : '상대 편') + '은 트릭가드에 보호받고 있다!'); return true; } });
 fx('ProtectUserSideFromPriorityMoves', { status: async c => { c.b.sf[c.side].quickGuard = true; await c.b.say((c.side === 'p' ? '우리 편' : '상대 편') + '은 퍼스트가드에 보호받고 있다!'); return true; } });
@@ -637,7 +637,7 @@ Object.assign(Battle.prototype, {
   // ----- 방어 -----
   async protectMove(u, kind) {
     const n = u.v.protectCount || 0;
-    if (Math.random() >= 1 / Math.pow(3, n)) { u.v.protectCount = 0; return false; }
+    if (rnd() >= 1 / Math.pow(3, n)) { u.v.protectCount = 0; return false; }
     u.v.protect = kind; u.v.protectCount = n + 1;
     await this.say(jEun(u.name) + ' 방어 태세에 들어갔다!'); return true;
   },
@@ -911,7 +911,7 @@ Object.assign(Battle.prototype, {
       const a = acts[side];
       if (a.type === 'none') { me.tt.acted = true; continue; }
       if (a.type === 'run') { if (await this.tryRun()) return; continue; }
-      if (a.type === 'switch') { await this.playerSwitch(a.idx); continue; }
+      if (a.type === 'switch') { await this.playerSwitch(a.idx, side); continue; }   // side: 대전에선 상대편(f)도 교체함 (pvp.js)
       if (a.type === 'item') { await this.useItem(a); if (this.result) return; continue; }
       if (a.type === 'foeitem') {
         await this.say(this.trainer.cls + ' ' + J.eunneun(this.trainer.name) + ' 고급상처약을 사용했다!');
@@ -1006,7 +1006,7 @@ Object.assign(Battle.prototype, {
       if (this.ab(u) === 'HUSTLE' && md.c === 0) acc *= 0.8;
       if (this.field.gravity) acc *= 5 / 3;
     }
-    return acc === Infinity || Math.random() * 100 < acc;
+    return acc === Infinity || rnd() * 100 < acc;
   },
   // ---------- 기술 사용 ----------
   async useMove(user, target, moveId, slot, opt = {}) {
@@ -1214,7 +1214,7 @@ Object.assign(Battle.prototype, {
     if (md.t === 'FIRE' && this.field.water) P = Math.floor(P / 3);
     const phys = md.c === 0;
     const critStage = ((md.fl || []).includes('HighCriticalHitRate') ? 1 : 0) + (user.v.focus ? 2 : 0) + (this.ab(user) === 'SUPERLUCK' ? 1 : 0) + (['SCOPELENS', 'RAZORCLAW'].includes(user.mon.item) ? 1 : 0);
-    let crit = !!h.crit || user.v.laser > 0 || f === 'AlwaysCriticalHit' || Math.random() < [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, critStage)];
+    let crit = !!h.crit || user.v.laser > 0 || f === 'AlwaysCriticalHit' || rnd() < [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, critStage)];
     if (['BATTLEARMOR', 'SHELLARMOR'].includes(this.ab(target)) || this.sf[this.sideOf(target)].lucky) crit = false;
     // 공격·방어에 쓰는 능력치 (속임수: 상대 공격 / 바디프레스: 내 방어 / 사이코쇼크: 상대 방어)
     const src = h.atkFrom === 'target' ? target : user;

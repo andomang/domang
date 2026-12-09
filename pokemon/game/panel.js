@@ -256,6 +256,9 @@ const Admin = {
         '<div class="row"><button id="a-healall">파티 전체 회복</button><button id="a-dexseen">도감 전부 발견</button><button id="a-dexall">도감 전부 포획 처리</button></div>' +
         '<div class="row"><button data-flag="megaring">메가링 이벤트 완료</button><button data-flag="origin_done">균열단 사건 해결</button><button data-flag="champion">챔피언 달성</button></div>' +
         '<label>순간이동 <select id="a-map">' + maps.map(k => '<option value="' + k + '">' + esc((MAPS[k] || INTERIOR_DEFS[k]).name) + ' (' + k + ')</option>').join('') + '</select></label><button id="a-warp" class="gold">이동</button>' +
+        // 온라인 유저에게 순간이동: 목록은 서버(/ws/astera who)에서 받아 옴 (online.js)
+        '<label>온라인 유저에게 이동 <select id="a-who">' + (this.who || []).map((u, i) => '<option value="' + i + '">' + esc(u.n) + ' — ' + esc(onlineMapName(u.m)) + ' (' + u.x + ',' + u.y + ')</option>').join('') + '</select></label>' +
+        '<div class="row"><button id="a-whoload">목록 새로고침</button><button id="a-whogo" class="gold">이 사람에게 이동</button></div>' +
         '<label>야생 배틀 테스트 <input id="a-wsp" list="a-splist" placeholder="종"><datalist id="a-splist">' + this.spOpts() + '</datalist></label><div class="grid"><label>레벨 <input id="a-wlv" type="number" value="30"></label><label>종류 <select id="a-wtype"><option value="">일반</option><option value="dyna">맥스 레이드</option><option value="tera">테라 레이드</option><option value="legend">전설 연출</option></select></label></div><button id="a-wild">배틀 시작</button>';
     }
     m.innerHTML = '<div class="modal"><div class="mh"><b>관리자 도구</b><button id="a-close" class="sm">닫기 ✕</button></div><div class="tabs">' + tabs.map(([k, n]) => '<button data-tab="' + k + '" class="' + (this.tab === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div><div class="mb">' + body + '</div><div class="muted" id="a-msg"></div></div>';
@@ -321,6 +324,17 @@ const Admin = {
         const m = w.map; if (!m.passable(x, y, 'down')) outer: for (let r = 1; r < 15; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (m.passable(x + dx, y + dy, 'down') && m.passable(x + dx, y + dy, 'up')) { w.player.x = x + dx; w.player.y = y + dy; w.setupFollower(true); break outer; }
       }
       this.close(); toast((MAPS[k] || INTERIOR_DEFS[k]).name + '(으)로 이동');
+    });
+    on('a-whoload', async () => {
+      if (typeof Online === 'undefined' || !Online.ws) { this.msg('온라인 연결이 없습니다. (설정 "다른 트레이너"가 숨김이면 켜 주세요)'); return; }
+      this.who = await Online.who(); this.render();
+      this.msg(this.who.length ? '온라인 ' + this.who.length + '명' : '나 말고 접속한 사람이 없습니다.');
+    });
+    on('a-whogo', () => {
+      if (!this.inGame()) return;
+      const u = (this.who || [])[+v('a-who')]; if (!u) { this.msg('먼저 목록을 새로고침하세요.'); return; }
+      if (!onlineWarp(u)) { this.msg('그 맵으로 이동할 수 없습니다.'); return; }
+      this.close(); toast(u.n + '에게 이동');
     });
     on('a-wild', () => {
       if (!this.inGame()) return;
