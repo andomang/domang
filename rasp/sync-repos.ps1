@@ -45,7 +45,8 @@ foreach ($c in $comps) {
   if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $work | Out-Null; & $gh repo clone "andomang/$($c.repo)" $dir -- -q; if ($LASTEXITCODE -ne 0) { throw "$($c.repo) 저장소를 받지 못했습니다." } }
   # 사본은 매번 원본과 똑같이 맞추는 용도 → 지난번에 실패하고 남은 변경은 버림 (커밋된 것은 유지)
   git -C $dir rev-parse -q --verify HEAD *> $null
-  if ($LASTEXITCODE -eq 0) { git -C $dir reset -q --hard HEAD; git -C $dir pull -q --rebase }
+  #   GitHub 기록과 똑같이 맞춤 (pull --rebase 는 기록을 다시 쓴 뒤 예전 커밋을 되살릴 수 있어서 쓰지 않음)
+  if ($LASTEXITCODE -eq 0) { git -C $dir fetch -q origin; git -C $dir reset -q --hard '@{u}' }
   # 올릴 파일 목록: 저장소 안 경로 → domang 안 경로
   $want = @{}
   Push-Location $root
