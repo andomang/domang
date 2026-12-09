@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import crypto from 'crypto';
 
 const root = process.argv[2];
 if (!root || !fs.existsSync(path.join(root, 'index.html'))) {
@@ -45,13 +46,17 @@ const gz = zlib.gzipSync(Buffer.from(bundle), { level: 9 });
 fs.writeFileSync(out + '.br', br);
 fs.writeFileSync(out + '.gz', gz);
 
+// 묶음 주소 끝에 내용 지문(?v=)을 붙임: 주소가 같으면 브라우저·Cloudflare 가 예전 묶음을 최대 4시간 그대로 써서
+//   새 버전을 올려도 바로 안 바뀌었음 (제보: 기술머신 주머니가 안 보임). 내용이 바뀌면 주소가 바뀌어 바로 새로 받음
+const ver = crypto.createHash('sha1').update(bundle).digest('hex').slice(0, 10);
+
 // index.html: 첫 스크립트 자리에 묶음 하나, 나머지 태그는 제거
 let first = true;
 html = html.replace(tagRe, (m) => {
   if (!first) return '';
   first = false;
   const indent = (m.match(/^[ \t]*/) || [''])[0];
-  return indent + '<!-- 배포용 묶음: 게임 스크립트 ' + files.length + '개 (원본 순서 그대로) -->\n' + indent + '<script src="game/astera.bundle.js"></script>\n';
+  return indent + '<!-- 배포용 묶음: 게임 스크립트 ' + files.length + '개 (원본 순서 그대로) -->\n' + indent + '<script src="game/astera.bundle.js?v=' + ver + '"></script>\n';
 });
 fs.writeFileSync(indexPath, html);
 
