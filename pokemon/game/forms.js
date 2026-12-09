@@ -103,6 +103,8 @@ function syncHeldForm(mon) {
   fieldForm(mon, key);
   if (base === 'ZACIAN') { if (key === 'ZACIAN_1') swapMove(mon, 'IRONHEAD', 'BEHEMOTHBLADE'); else swapMove(mon, 'BEHEMOTHBLADE', 'IRONHEAD'); }
   if (base === 'ZAMAZENTA') { if (key === 'ZAMAZENTA_1') swapMove(mon, 'IRONHEAD', 'BEHEMOTHBASH'); else swapMove(mon, 'BEHEMOTHBASH', 'IRONHEAD'); }
+  // 제보: 자시안에게 녹슨검을 줘도 폼이 안 바뀜 → 파티 폼은 바뀌었지만 뒤따라오는 동행 포켓몬 그림을 다시 만들지 않아 그대로였음
+  if (Game.world && Game.world.map && Player.party && Player.party.includes(mon)) refreshFollower();
 }
 // item 을 접근자로 바꿔 값이 바뀔 때마다 폼을 맞춤 (기존 코드의 mon.item = x 를 고치지 않아도 됨)
 Object.defineProperty(Mon.prototype, 'item', {

@@ -79,6 +79,7 @@ const FX_ACT = {
     if (!rs) { await say(['단단한 바위다.', '(격투·바위·땅·강철 타입 포켓몬이나 바위깨기를 아는 포켓몬이 있으면 깰 수 있을 것 같다)']); return; }
     if (!(await yesNo(J.eunneun(rs.name) + ' 바위를 깨 볼까요?'))) return;
     FX.mark(w, x, y, 'rock'); Audio2.se('Battle damage normal'); Game.shake && Game.shake(8);
+    clearBrokenRock(w, x, y);   // 제보: 깨도 바위가 그대로 → 그 자리를 비우고 지나갈 수 있게 (다음 날 다시 생김)
     await say(J.eunneun(rs.name) + ' 바위를 산산조각 냈다!');
     const r = Math.random();
     if (r < 0.3) { await say('바위 밑에 숨어 있던 포켓몬이 튀어나왔다!'); await FX.battle(FX.wildOf(['ROCK', 'GROUND'], FX.level(w)), FX.level(w)); }
@@ -196,6 +197,24 @@ function hiddenSpots(w) {
 }
 function strHashFx(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
+// ---------------- 깬 바위 치우기 ----------------
+// 지형 바위('R')는 맵을 만들 때 1층에 바위 타일 하나를 놓음 (tilemap.js) → 그 타일만 지우면 풀밭이 남고 지나갈 수 있음
+//   shortcut: 마을 장식 바위(여러 칸짜리 소품)는 그대로 둠, 필요하면 소품 칸도 지울 것
+function clearBrokenRock(w, x, y) {
+  const r = w.def.rows && w.def.rows[y];
+  if (r && r[x] === 'R') w.map.set(x, y, 1, 0);
+}
+{
+  const _load = World.prototype.load;
+  World.prototype.load = function (key, ...rest) {
+    const res = _load.call(this, key, ...rest);
+    // 맵에 들어올 때 오늘 깬 바위를 다시 치움 (맵은 들어올 때마다 새로 만들어짐)
+    const rows = this.def && this.def.outdoor && this.def.rows;
+    if (rows) rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === 'R' && FX.usedToday(this, x, y, 'rock')) this.map.set(x, y, 1, 0); });
+    return res;
+  };
+}
+
 // ---------------- 상호작용 연결 ----------------
 const _fxInteract = World.prototype.interact;
 World.prototype.interact = function () {
@@ -221,9 +240,9 @@ World.prototype.interact = function () {
     this.runScript(() => (DECOR_ACT[a] || FX_ACT[a]).call(null, w, dec.x, dec.y));
     return;
   }
-  // 3) 지형 (야외)
+  // 3) 지형 (야외). 오늘 깬 바위 자리는 빈칸이라 건너뜀
   const ch = this.def.outdoor && this.def.rows && this.def.rows[fy] && this.def.rows[fy][fx];
-  if (ch && TERRAIN_MAP[ch] && fx > 1 && fy > 1 && fx < m.w - 2 && fy < m.h - 2) {
+  if (ch && TERRAIN_MAP[ch] && !(ch === 'R' && FX.usedToday(w, fx, fy, 'rock')) && fx > 1 && fy > 1 && fx < m.w - 2 && fy < m.h - 2) {
     const a = TERRAIN_MAP[ch];
     this.runScript(() => FX_ACT[a](w, fx, fy));
     return;

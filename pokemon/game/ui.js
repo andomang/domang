@@ -314,8 +314,11 @@ const Bag = {
     return Object.keys(Player.bag).filter(id => ITEMS[id] && pocketOf(id) === pk).sort((a, b) => O[a] - O[b]);
   },
 };
-const POCKETS = [[1, '도구'], [2, '회복'], [3, '몬스터볼'], [8, '중요한 물건']];
-function pocketOf(id) { const p = ITEMS[id].pk; return p === 2 || p === 3 || p === 8 ? p : 1; }
+// 4 = 기술머신 주머니 (제보: 기술머신이 도구 주머니에 섞여 찾기 힘듦 → 원작처럼 따로)
+const POCKETS = [[1, '도구'], [2, '회복'], [3, '몬스터볼'], [4, '기술머신'], [8, '중요한 물건']];
+function pocketOf(id) { const p = ITEMS[id].pk; return p === 2 || p === 3 || p === 4 || p === 8 ? p : 1; }
+// 기술머신·기술레코드로 배울 수 있는지 (가르칠 때와 파티 화면의 "배울 수 있다" 표시가 같은 기준을 씀)
+function canLearnTM(mon, mv) { return mon.data.tm.includes(mv) || mon.data.mv.some(x => x[1] === mv); }
 ITEMS.LINKINGCORD && (ITEMS.LINKINGCORD.name = '연결의끈', ITEMS.LINKINGCORD.d = '신비한 힘이 담긴 끈. 통신교환으로 진화하는 포켓몬을 진화시킨다.');
 
 // ---------------- 박스(PC) ----------------
@@ -437,9 +440,19 @@ class PartyScreen extends Win {
       if (this.opt.mode === 'item' && this.opt.item) {
         const ok = medicineUsable(m, this.opt.item) || (ITEMS[this.opt.item].fl.includes('EvolutionStone') && m.evolutionTarget('item', this.opt.item));
         if (ITEMS[this.opt.item].fl.includes('EvolutionStone') || this.opt.item === 'LINKINGCORD') text(ctx, m.evolutionTarget('item', this.opt.item) ? '가능!' : '불가능', x + 236, y + 64, { size: 18, align: 'right', color: ok ? '#f8f800' : '#c0c0c0', shadow: '#383838' });
+        // 기술머신: 누가 배울 수 있는지 (제보: 가르칠 때 배울 수 있는 포켓몬이 표시되지 않음). HP 숫자 자리에 덮어 씀
+        const it = ITEMS[this.opt.item];
+        if (it.mv && !(it.fl || []).includes('ZCrystal')) {
+          const st = m.knows(it.mv) ? ['이미 배움', '#c0c0c0'] : canLearnTM(m, it.mv) ? ['배울 수 있다!', '#f8f800'] : ['배울 수 없다', '#c0c0c0'];
+          ctx.fillStyle = 'rgba(40,40,40,0.75)'; ctx.fillRect(x + 128, y + 62, 104, 24);
+          text(ctx, st[0], x + 230, y + 64, { size: 18, align: 'right', color: st[1], shadow: '#383838' });
+        }
       }
     });
     if (!this.opt.forced) { drawImg(ctx, 'Graphics/UI/Party/icon_cancel' + (this.i === this.party.length ? '_sel' : '') + '.png', 398, 328); text(ctx, '닫기', 454, 340, { size: 22, align: 'center', ...WHITE_TEXT }); }
+    // 고른 포켓몬이 지닌 도구 이름 (제보: 누가 무슨 도구를 가졌는지 알기 어려움. 패널엔 작은 가방 아이콘만 있었음)
+    const sm = this.party[this.i];
+    if (sm && sm.item && ITEMS[sm.item]) text(ctx, '지닌 도구: ' + itemName(sm.item), 12, 306, { size: 18, ...WHITE_TEXT });
     drawWindow(ctx, 4, 334, 388, 46, CHOICE_SKIN);
     text(ctx, this.msg, 20, 346, { size: 22 });
   }
@@ -698,7 +711,7 @@ class BagScreen extends Win {
     BagScreen.lastPocket = this.pi;
     const it = ITEMS[id], mode = this.opt.mode || 'field';
     if (mode === 'sell' || mode === 'give') {
-      if (mode === 'give' && pocketOf(id) === 8) { await this.note('그건 지니게 할 수 없다.'); return; }
+      if (mode === 'give' && (pocketOf(id) === 8 || pocketOf(id) === 4)) { await this.note('그건 지니게 할 수 없다.'); return; }
       this.close(id); return;
     }
     if (mode === 'battle') {
@@ -721,7 +734,7 @@ class BagScreen extends Win {
     const usable = !!FORM_FIELD[id] || id === 'ABILITYCAPSULE' || id === 'ABILITYPATCH' || pocketOf(id) === 2 || it.fl.includes('EvolutionStone') || !!it.mv || ['RARECANDY', 'REPEL', 'SUPERREPEL', 'MAXREPEL', 'ESCAPEROPE', 'LINKINGCORD'].includes(id) || /TERASHARD$/.test(id);
     if (usable) opts.push('사용한다');
     // 가방에서 바로 지니게 하기 (예전엔 포켓몬 → 도구 → 지니게 한다 로만 돼서 메가스톤·구슬을 못 지니게 하는 줄 아는 분이 많았음)
-    if (pocketOf(id) !== 8) opts.push('지니게 한다', '버린다');
+    if (pocketOf(id) !== 8) opts.push(...(pocketOf(id) === 4 ? [] : ['지니게 한다']), '버린다');   // 기술머신은 지닐 수 없음 (원작과 같음)
     opts.push('그만둔다');
     const r = await Game.open(new ChoiceBox(opts, { cancel: opts.length - 1, x: 280, y: 384 - (opts.length * 34 + 28) - 50, w: 200 }));
     if (opts[r] === '사용한다') await useItemField(id, s => this.note(s), this);
@@ -822,8 +835,7 @@ async function useItemField(id, noteFn, bagScreen) {
     const t = await Game.open(new PartyScreen({ mode: 'item', item: id, msg: moveName(it.mv) + '을(를) 누구에게?' }));
     if (t < 0) return;
     const mon = Player.party[t];
-    const can = mon.data.tm.includes(it.mv) || mon.data.mv.some(x => x[1] === it.mv);
-    if (!can) { await noteFn(J.eunneun(mon.name) + ' ' + J.eulreul(moveName(it.mv)) + ' 배울 수 없다!'); return; }
+    if (!canLearnTM(mon, it.mv)) { await noteFn(J.eunneun(mon.name) + ' ' + J.eulreul(moveName(it.mv)) + ' 배울 수 없다!'); return; }
     if (mon.knows(it.mv)) { await noteFn(J.eunneun(mon.name) + ' 이미 그 기술을 알고 있다!'); return; }
     await learnMoveFlow(mon, it.mv, s => say(s));
     return;

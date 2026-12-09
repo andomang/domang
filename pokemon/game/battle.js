@@ -180,6 +180,7 @@ class Battle {
     this.drawHpBar(ctx, bx + 118, by + 40, 96, this.disp.f.hp, m.maxhp);
     if (this.wild && Player.caught[baseOf(m.species)]) drawImg(ctx, 'Graphics/UI/Battle/icon_own.png', bx + 6, by + 36);
     this.drawMarks(ctx, this.f, bx + 196, by + 34);
+    this.drawSideTurns(ctx, 'f', 8, by + 70);
   }
   drawPlayerBox(ctx) {
     const m = this.p.mon, bx = 252, by = 198;
@@ -191,6 +192,20 @@ class Battle {
     const im = img('Graphics/UI/Battle/overlay_exp.png');
     if (im) ctx.drawImage(im, 0, 0, im.width, im.height, bx + 40, by + 74, Math.floor(192 * clamp(this.disp.p.exp, 0, 1)), 4);
     this.drawMarks(ctx, this.p, bx + 2, by + 34);
+    this.drawSideTurns(ctx, 'p', bx + 40, by - 24);
+  }
+  // 그 편의 벽·순풍 남은 턴 (제보: 리플렉터가 언제 사라지는지 알 수 없음). 작은 꼬리표로 "리플렉터 3"
+  drawSideTurns(ctx, side, x, y) {
+    const sc = this.screens && this.screens[side], sf = this.sf && this.sf[side];
+    const L = [];
+    if (sc) for (const [k, nm] of [['reflect', '리플렉터'], ['light', '빛의장막'], ['veil', '오로라베일']]) if (sc[k] > 0) L.push(nm + ' ' + sc[k]);
+    if (sf && sf.tailwind > 0) L.push('순풍 ' + sf.tailwind);
+    for (const s of L) {
+      const w = textW(ctx, s, 15) + 12;
+      ctx.fillStyle = 'rgba(24,32,64,0.78)'; ctx.fillRect(x, y, w, 20);
+      text(ctx, s, x + 6, y + 1, { size: 15, color: '#f8f8f8', shadow: null });
+      x += w + 4;
+    }
   }
   drawMarks(ctx, b, x, y) {
     const m = b.mon, d = SPECIES[m.species];
