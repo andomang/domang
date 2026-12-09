@@ -113,6 +113,9 @@ const Panel = {
       '<label class="chk"><input type="checkbox" id="p-follow"' + (o.follower !== false ? ' checked' : '') + '> 동료 포켓몬 함께 걷기</label>' +
       '<label class="chk"><input type="checkbox" id="p-dn"' + (o.dayNight !== false ? ' checked' : '') + '> 낮/밤 연출</label>' +
       '<label class="chk"><input type="checkbox" id="p-vib"' + (o.vibrate !== false ? ' checked' : '') + '> 버튼 진동 (모바일)</label>' +
+      // 온라인: 같은 맵의 다른 회원 보기(끄면 나도 안 보임) / 대전 신청 자동 거절
+      '<label class="chk"><input type="checkbox" id="p-others"' + (o.others !== false ? ' checked' : '') + '> 다른 트레이너 보기 (끄면 나도 안 보임)</label>' +
+      '<label class="chk"><input type="checkbox" id="p-nobattle"' + (o.noBattle ? ' checked' : '') + '> 대전 신청 거부</label>' +
       // 모바일 가상 컨트롤러 크기 (테스터 건의). PC에선 컨트롤러가 없으니 숨김
       (typeof Touch !== 'undefined' && Touch.isMobile ? '<label>컨트롤러 크기 <input type="range" id="p-tcsize" min="6" max="16" value="' + Math.round(Touch.size() * 10) + '"></label>' : '') + '</section>');
     // 키 설정
@@ -153,6 +156,8 @@ const Panel = {
     on('p-follow', 'change', e => { Player.options.follower = e.target.checked; SaveSys.saveOptions(); if (Game.world) Game.world.setupFollower(true); });
     on('p-dn', 'change', e => { Player.options.dayNight = e.target.checked; SaveSys.saveOptions(); });
     on('p-tcsize', 'input', e => Touch.setSize(e.target.value / 10));
+    on('p-others', 'change', e => { Player.options.others = e.target.checked; SaveSys.saveOptions(); });
+    on('p-nobattle', 'change', e => { Player.options.noBattle = e.target.checked; SaveSys.saveOptions(); });
     on('p-vib', 'change', e => { Player.options.vibrate = e.target.checked; SaveSys.saveOptions(); });   // 터치 버튼 햅틱 진동 끄기
     on('p-save', 'click', quickSave);
     on('p-full', 'click', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); });

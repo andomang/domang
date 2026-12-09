@@ -1137,6 +1137,8 @@ class OptionsScreen extends Win {
       ['풀숲 조우', o.symOnly ? '보이는 포켓몬만' : '모두', d => o.symOnly = !o.symOnly],
       // 같은 맵의 다른 회원을 반투명으로 보기 (online.js). 숨김이면 연결을 끊어 나도 남에게 안 보임
       ['다른 트레이너', o.others !== false ? '보기' : '숨김', d => o.others = !(o.others !== false)],
+      // 대전 거부: 다른 트레이너의 대전 신청을 자동으로 거절 (pvp.js)
+      ['대전 신청', o.noBattle ? '거부' : '받기', d => o.noBattle = !o.noBattle],
     ];
   }
   update() {
@@ -1152,10 +1154,10 @@ class OptionsScreen extends Win {
     drawWindow(ctx, 16, 16, 480, 352, CHOICE_SKIN);
     text(ctx, '설정', 40, 34, { size: 26 });
     this.rows.forEach((r, i) => {
-      const y = 70 + i * 23;   // 10줄이 아래 미리보기 창에 겹치지 않게
+      const y = 68 + i * 21;   // 11줄이 아래 미리보기 창에 겹치지 않게
       if (i === this.i) drawCursorArrow(ctx, 36, y + 2);
-      text(ctx, r[0], 60, y, { size: 22 });
-      text(ctx, '◀ ' + r[1] + ' ▶', 440, y, { size: 22, align: 'right', color: i === this.i ? '#e05030' : '#484848' });
+      text(ctx, r[0], 60, y, { size: 20 });
+      text(ctx, '◀ ' + r[1] + ' ▶', 440, y, { size: 20, align: 'right', color: i === this.i ? '#e05030' : '#484848' });
     });
     const pc = drawSpeechWindow(ctx, 30, 306, 452, 54);
     text(ctx, '대화창 모양 미리보기', 52, 322, { size: 20, color: pc, shadow: pc === '#f8f8f8' ? '#303030' : '#d0d0c8' });

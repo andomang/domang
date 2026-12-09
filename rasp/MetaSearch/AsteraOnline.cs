@@ -9,6 +9,9 @@
 //   * 대전(2단계): 신청(ch) → 수락(ans) → 서버가 확률 시작값(seed)을 정해 두 사람에게 start →
 //     전투 중 메시지(b)는 상대에게 그대로 전달 → 끝(end). 상대 연결이 끊기면 bye.
 //     전투 계산은 두 브라우저가 같은 seed 로 똑같이 하고, 서버는 전달만 함 (game/pvp.js)
+//   * 레이팅: 끝나면 두 사람이 각자 결과(res)를 보냄 → 둘이 맞을 때만 기록 (엘로 방식, 처음 1000점).
+//     대전 중 나간 사람은 패배. 같은 두 사람끼리는 하루 3판까지만 점수에 들어감 (부계정 점수 쌓기 방지)
+//     랭킹: GET /api/astera/pvp/rank (포켓몬센터 랭킹 안내원)
 // ============================================================
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
@@ -35,10 +38,21 @@ public static class AsteraOnline
         public int Count; public long WindowStart;            // 초당 메시지 수 제한용
         public int ChTo;                        // 내가 대전을 신청한 상대 (0 = 없음)
         public int Opp;                         // 대전 중인 상대 (0 = 대전 중 아님)
+        public Match? Match;                    // 이번 대전 (결과 기록용)
         public bool Admin;                      // 사이트 관리자: 온라인 유저 목록(who)을 받을 수 있음 (관리자 도구의 텔레포트)
     }
 
+    // 대전 한 판: 두 사람과 각자 보낸 결과 ("win"/"lose"/"draw")
+    sealed class Match
+    {
+        public required Peer P, F;
+        public string? RepP, RepF;
+        public int Done;                        // 1이면 이미 기록함 (두 번 기록 방지)
+    }
+
     static readonly ConcurrentDictionary<int, Peer> Peers = new();
+    static DbService? Db;
+    const int RatingK = 32, PairDailyMax = 3;
     static int _nextId;
     const int MaxPeers = 300;            // 라즈베리파이 보호: 동시 접속 상한
     const int MaxMsgBytes = 8192;        // pos 는 100바이트 남짓, 대전 시작 때 보내는 파티 정보(6마리)가 가장 큼
@@ -50,6 +64,39 @@ public static class AsteraOnline
 
     public static void MapAsteraOnline(this WebApplication app)
     {
+        Db = app.Services.GetRequiredService<DbService>();
+        try
+        {
+            using var conn = Db.OpenConnection();
+            Dapper.SqlMapper.Execute(conn, @"
+                CREATE TABLE IF NOT EXISTS astera_pvp (
+                    userid VARCHAR(50) PRIMARY KEY, name VARCHAR(20) NOT NULL DEFAULT '',
+                    rating INT NOT NULL DEFAULT 1000, wins INT NOT NULL DEFAULT 0, losses INT NOT NULL DEFAULT 0, draws INT NOT NULL DEFAULT 0,
+                    updated_at TIMESTAMP NOT NULL DEFAULT NOW());
+                CREATE TABLE IF NOT EXISTS astera_pvp_log (
+                    id SERIAL PRIMARY KEY, a VARCHAR(50) NOT NULL, b VARCHAR(50) NOT NULL,
+                    result SMALLINT NOT NULL, rated BOOLEAN NOT NULL, at TIMESTAMP NOT NULL DEFAULT NOW());
+                CREATE INDEX IF NOT EXISTS astera_pvp_log_at ON astera_pvp_log (at);");
+        }
+        catch (Exception ex) { Console.Error.WriteLine("[AsteraOnline] 레이팅 테이블 만들기 실패: " + ex.Message); }
+
+        // 랭킹: 상위 10명 + 내 순위 (로그인했을 때)
+        app.MapGet("/api/astera/pvp/rank", (HttpContext ctx) =>
+        {
+            ctx.Response.Headers.CacheControl = "no-store";
+            string? uid = ctx.Session.GetString("UserID");
+            using var conn = Db.OpenConnection();
+            var top = Dapper.SqlMapper.Query(conn,
+                "SELECT name AS n, rating AS r, wins AS w, losses AS l, draws AS d FROM astera_pvp ORDER BY rating DESC, wins DESC, updated_at LIMIT 10").ToList();
+            object? me = null;
+            if (uid != null)
+                me = Dapper.SqlMapper.QueryFirstOrDefault(conn, @"
+                    SELECT rating AS r, wins AS w, losses AS l, draws AS d,
+                           (SELECT COUNT(*) + 1 FROM astera_pvp o WHERE o.rating > p.rating) AS rank
+                    FROM astera_pvp p WHERE userid = @uid", new { uid });
+            return Results.Json(new { top, me });
+        });
+
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });   // 터널이 놀고 있는 연결을 끊지 않게
 
         app.Map("/ws/astera", async (HttpContext ctx, DbService db, MemberDao dao) =>
@@ -122,12 +169,38 @@ public static class AsteraOnline
         {
             case "": if (data.Length <= 512) await OnPos(me, o); return;   // 위치는 작아야 정상
             case "ch": await OnChallenge(me, to); return;
-            case "ans": await OnAnswer(me, to, o.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True); return;
+            case "ans":
+                await OnAnswer(me, to, o.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True,
+                    o.TryGetProperty("why", out var we) && we.ValueKind == JsonValueKind.String ? we.GetString()! : "");
+                return;
+            case "chcancel":
+                // 신청한 사람이 X 로 취소 → 받은 사람의 질문 창을 닫게 알림
+                if (me.ChTo == to && to != 0)
+                {
+                    me.ChTo = 0;
+                    if (Peers.TryGetValue(to, out var tg)) await Send(tg, JsonSerializer.SerializeToUtf8Bytes(new { t = "chcancel", from = me.Id }), true);
+                }
+                return;
             case "b":
                 // 대전 중 메시지: 상대에게 그대로 전달 (내용은 게임끼리 확인). 버리면 전투가 멈추므로 기다렸다 보냄
                 if (me.Opp != 0 && Peers.TryGetValue(me.Opp, out var opp) && opp.Opp == me.Id) await Send(opp, data.ToArray(), true);
                 return;
             case "end": EndMatch(me); return;
+            case "res":
+                // 대전 결과 보고: 내 편 기준 win/lose/draw. 두 사람 것이 맞으면 기록
+                string r = o.TryGetProperty("r", out var re) && re.ValueKind == JsonValueKind.String ? re.GetString()! : "";
+                var mt = me.Match;
+                if (mt == null) return;
+                if (r == "none") { Interlocked.Exchange(ref mt.Done, 1); return; }   // 무효·응답 없음 → 기록하지 않고 닫음
+                if (r is not ("win" or "lose" or "draw")) return;
+                if (mt.P == me) mt.RepP = r; else mt.RepF = r;
+                if (mt.RepP != null && mt.RepF != null)
+                {
+                    bool same = (mt.RepP, mt.RepF) is ("win", "lose") or ("lose", "win") or ("draw", "draw");
+                    if (same) await Record(mt, mt.RepP == "win" ? 1 : mt.RepP == "lose" ? 2 : 0);
+                    else Interlocked.Exchange(ref mt.Done, 1);   // 서로 다른 결과 → 기록 안 함
+                }
+                return;
             case "who":
                 // 관리자만: 지금 접속한 사람 목록 (어느 맵·칸에 있는지). 일반 회원에게는 아무것도 안 보냄
                 if (!me.Admin) return;
@@ -150,22 +223,64 @@ public static class AsteraOnline
     }
 
     // 신청 받은 사람의 대답: 수락이면 시작값을 정해 두 사람에게 start (신청한 쪽 = 전투의 p, 받은 쪽 = f)
-    static async Task OnAnswer(Peer me, int from, bool ok)
+    static async Task OnAnswer(Peer me, int from, bool ok, string why)
     {
         if (!Peers.TryGetValue(from, out var ch) || ch.ChTo != me.Id) return;   // 나에게 신청한 적 없으면 무시
         ch.ChTo = 0;
         if (!ok || ch.Opp != 0 || me.Opp != 0 || ch.Room != me.Room)
         {
-            await Send(ch, JsonSerializer.SerializeToUtf8Bytes(new { t = "chno", why = ok ? "대전을 시작할 수 없었다." : me.Nick + "에게 거절당했다." }), true);
+            // 거절 이유: off = 설정에서 대전 거부, busy = 대화·메뉴·전투 중이라 자동 거절, 그 밖 = 직접 거절
+            string msg = ok ? "대전을 시작할 수 없었다." :
+                why == "off" ? Eunneun(me.Nick) + " 대전 신청을 받지 않고 있다." :
+                why == "busy" ? Eunneun(me.Nick) + " 지금 바쁜 것 같다." : me.Nick + "에게 거절당했다.";
+            await Send(ch, JsonSerializer.SerializeToUtf8Bytes(new { t = "chno", why = msg }), true);
             return;
         }
         ch.Opp = me.Id; me.Opp = ch.Id;
+        ch.Match = me.Match = new Match { P = ch, F = me };
         int seed = System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);
         await Send(ch, JsonSerializer.SerializeToUtf8Bytes(new { t = "start", seed, side = "p", opp = me.Id, n = me.Nick, g = me.Gender }), true);
         await Send(me, JsonSerializer.SerializeToUtf8Bytes(new { t = "start", seed, side = "f", opp = ch.Id, n = ch.Nick, g = ch.Gender }), true);
     }
 
-    // 대전 끝: 나와 상대의 대전 표시를 지움 (둘 중 한 명만 보내도 됨)
+    // 결과 기록 (엘로): result 1 = P 승, 2 = F 승, 0 = 무승부. 두 사람에게 점수 변화(rated)를 알림
+    static async Task Record(Match m, int result)
+    {
+        if (Interlocked.Exchange(ref m.Done, 1) == 1 || Db == null) return;
+        string a = m.P.Uid, b = m.F.Uid;
+        if (a == b) return;
+        int dA = 0, rA = 1000, rB = 1000; bool rated;
+        try
+        {
+            using var conn = Db.OpenConnection();
+            using var tx = conn.BeginTransaction();
+            // 같은 두 사람끼리 최근 24시간 동안 점수에 들어간 판 수
+            int recent = Dapper.SqlMapper.ExecuteScalar<int>(conn, @"
+                SELECT COUNT(*) FROM astera_pvp_log WHERE rated AND at > NOW() - INTERVAL '1 day'
+                  AND ((a = @a AND b = @b) OR (a = @b AND b = @a))", new { a, b }, tx);
+            rated = recent < PairDailyMax;
+            foreach (var (u, n) in new[] { (a, m.P.Nick), (b, m.F.Nick) })
+                Dapper.SqlMapper.Execute(conn, "INSERT INTO astera_pvp (userid, name) VALUES (@u, @n) ON CONFLICT (userid) DO UPDATE SET name = @n", new { u, n }, tx);
+            rA = Dapper.SqlMapper.ExecuteScalar<int>(conn, "SELECT rating FROM astera_pvp WHERE userid = @a FOR UPDATE", new { a }, tx);
+            rB = Dapper.SqlMapper.ExecuteScalar<int>(conn, "SELECT rating FROM astera_pvp WHERE userid = @b FOR UPDATE", new { b }, tx);
+            if (rated)
+            {
+                double eA = 1 / (1 + Math.Pow(10, (rB - rA) / 400.0)), sA = result == 1 ? 1 : result == 2 ? 0 : 0.5;
+                dA = (int)Math.Round(RatingK * (sA - eA));
+                const string upd = @"UPDATE astera_pvp SET rating = GREATEST(0, rating + @d), wins = wins + @w, losses = losses + @l, draws = draws + @dr, updated_at = NOW() WHERE userid = @u";
+                Dapper.SqlMapper.Execute(conn, upd, new { u = a, d = dA, w = result == 1 ? 1 : 0, l = result == 2 ? 1 : 0, dr = result == 0 ? 1 : 0 }, tx);
+                Dapper.SqlMapper.Execute(conn, upd, new { u = b, d = -dA, w = result == 2 ? 1 : 0, l = result == 1 ? 1 : 0, dr = result == 0 ? 1 : 0 }, tx);
+            }
+            Dapper.SqlMapper.Execute(conn, "INSERT INTO astera_pvp_log (a, b, result, rated) VALUES (@a, @b, @result, @rated)", new { a, b, result = (short)result, rated }, tx);
+            tx.Commit();
+        }
+        catch (Exception ex) { Console.Error.WriteLine("[AsteraOnline] 대전 기록 실패: " + ex.Message); return; }
+        string? no = rated ? null : "같은 상대와는 하루 " + PairDailyMax + "판까지만 점수에 들어갑니다.";
+        await Send(m.P, JsonSerializer.SerializeToUtf8Bytes(new { t = "rated", from = rA, d = dA, no }), true);
+        await Send(m.F, JsonSerializer.SerializeToUtf8Bytes(new { t = "rated", from = rB, d = -dA, no }), true);
+    }
+
+    // 대전 끝: 나와 상대의 대전 표시를 지움 (둘 중 한 명만 보내도 됨). 결과 기록용 Match 는 상대 보고를 기다려야 해서 그대로 둠
     static void EndMatch(Peer me)
     {
         if (me.Opp != 0 && Peers.TryGetValue(me.Opp, out var opp) && opp.Opp == me.Id) opp.Opp = 0;
@@ -211,6 +326,14 @@ public static class AsteraOnline
         return Task.WhenAll(Peers.Values.Select(p => Send(p, msg)));
     }
 
+    // 이름 + 은/는 (마지막 글자에 받침이 있으면 "은")
+    static string Eunneun(string s)
+    {
+        char c = s.Length > 0 ? s[^1] : ' ';
+        bool batchim = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 != 0;
+        return s + (batchim ? "은" : "는");
+    }
+
     static object PosObj(Peer p) => new { t = "pos", id = p.Id, n = p.Nick, x = p.X, y = p.Y, d = p.Dir, g = p.Gender };
     static byte[] Leave(int id) => JsonSerializer.SerializeToUtf8Bytes(new { t = "leave", id });
 
@@ -243,6 +366,15 @@ public static class AsteraOnline
         {
             opp.Opp = 0;
             await Send(opp, JsonSerializer.SerializeToUtf8Bytes(new { t = "bye" }), true);
+        }
+        // 결과를 아직 기록하지 않은 대전에서 나감 → 나간 사람 패배 (상대가 이미 결과를 보냈으면 그 결과를 따름)
+        var m = p.Match;
+        if (m != null && m.Done == 0)
+        {
+            bool leftIsP = m.P == p;
+            string? other = leftIsP ? m.RepF : m.RepP;
+            int res = other == "draw" ? 0 : other == "lose" ? (leftIsP ? 1 : 2) : (leftIsP ? 2 : 1);   // 1 = P 승, 2 = F 승
+            await Record(m, res);
         }
         if (p.Room.Length > 0) await Broadcast(p.Room, p.Id, Leave(p.Id));
         if (p.Ws.State == WebSocketState.Open)

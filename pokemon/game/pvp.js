@@ -30,6 +30,10 @@ const Pvp = {
   recv(j) {
     if (j.t === 'ch') return this.onChallenge(j);
     if (j.t === 'chno') { if (this.asking) this.asking.res({ no: j.why }); return; }
+    // 신청한 사람이 취소 → 띄워 둔 "받을까요?" 창을 닫음
+    if (j.t === 'chcancel') { if (this.offerFrom === j.from) { this.offerCancelled = true; Game.closeAllUI(); } return; }
+    // 레이팅 결과 (대전이 끝난 뒤 서버가 보냄)
+    if (j.t === 'rated') { this.rated = j; if (this.ratedRes) { this.ratedRes(j); this.ratedRes = null; } return; }
     if (j.t === 'start') {
       if (this.asking && this.asking.to === j.opp) return this.asking.res({ start: j });
       if (this.accepting === j.opp) return this.acceptRes(j);
@@ -60,12 +64,17 @@ const Pvp = {
   // ── 신청 받기: 필드에서 아무것도 안 하고 있을 때만 물어봄. 아니면 자동 거절 ──
   onChallenge(j) {
     const w = Game.world;
+    // 설정에서 대전 거부 → 바로 거절 (상대에게는 "대전 신청을 받지 않고 있다")
+    if (Player.options.noBattle) { this.send({ t: 'ans', to: j.from, ok: false, why: 'off' }); return; }
     const idle = w && Game.scene === w && !w.busy && !Game.ui.length && !this.active && !this.asking && Player.party.length;
-    if (!idle) { this.send({ t: 'ans', to: j.from, ok: false }); return; }
+    if (!idle) { this.send({ t: 'ans', to: j.from, ok: false, why: 'busy' }); return; }
     const name = String(j.n || '트레이너').slice(0, 12);
     w.runScript(async () => {
       Audio2.se && Audio2.se('Battle ball hit');
+      this.offerFrom = j.from; this.offerCancelled = false;
       const ok = await yesNo(J.iga(name) + ' 대전을 신청했다!\n받을까요? (레벨 50 고정 · 가방 사용 불가)');
+      this.offerFrom = null;
+      if (this.offerCancelled) { await say(J.iga(name) + ' 대전 신청을 취소했다.'); return; }
       if (!ok) { this.send({ t: 'ans', to: j.from, ok: false }); return; }
       // 수락 → 서버가 start 를 보내 줄 때까지 기다림 (신청한 쪽이 그사이 나갔으면 안 옴)
       const start = await new Promise(res => {
@@ -83,13 +92,17 @@ const Pvp = {
   async challenge(g) {
     if (!Player.party.length) { await say('싸울 포켓몬이 없다!'); return; }
     if (!(await yesNo(g.nick + '에게 대전을 신청할까요? (레벨 50 고정 · 가방 사용 불가)'))) return;
-    const r = await new Promise(res => {
+    // 대답을 기다리는 동안 "신청 중..." 창. X(취소 키)를 누르면 신청 취소
+    const ans = new Promise(res => {
       this.asking = { to: g.id, res };
       this.send({ t: 'ch', to: g.id });
       setTimeout(() => res({ no: g.nick + '에게서 대답이 없다...' }), 30000);   // 30초 안에 대답 없으면 포기
-      toast(g.nick + '의 대답을 기다리는 중...');
     });
+    const win = new PvpWaitWin(g.nick);
+    const r = await Promise.race([Game.open(win), ans]);
+    Game.closeWin(win);
     this.asking = null;
+    if (r === 'cancel') { this.send({ t: 'chcancel', to: g.id }); await say('대전 신청을 취소했다.'); return; }
     if (r.no) { await say(r.no); return; }
     await this.play(r.start);
   },
@@ -453,10 +466,63 @@ class PvpBattle extends Battle {
     else if (r === 'slow') msg = n + '에게서 응답이 없다. 당신의 승리!';
     else msg = '두 화면의 결과가 어긋나 이번 대전은 무효가 됐다.';   // void
     this.msgText = '';
+    // 레이팅: 승패·무승부는 서버에 내 결과를 보고 (상대 보고와 맞으면 기록). 상대가 나간 경우는 서버가 알아서 기록
+    Pvp.rated = null;
+    const wait = new Promise(res => { Pvp.ratedRes = res; setTimeout(() => res(Pvp.rated), 5000); });
+    // 무효·응답 없음·상대 나감은 none (서버가 이 판을 닫아, 나중에 누가 접속을 끊어도 패배로 기록하지 않게)
+    Pvp.send({ t: 'res', r: r === 'draw' ? 'draw' : r === 'pwin' || r === 'fwin' ? (r === (me === 'p' ? 'pwin' : 'fwin') ? 'win' : 'lose') : 'none' });
     await this.say(msg);
-    await this.say('(대전 결과는 기록에 남지 않습니다)');
+    if (r === 'pwin' || r === 'fwin' || r === 'draw' || r === 'left') {
+      const rt = await wait; Pvp.ratedRes = null;
+      if (rt && rt.no) await this.say(rt.no);
+      else if (rt) await this.say('레이팅 ' + rt.from + ' → ' + (rt.from + rt.d) + ' (' + (rt.d >= 0 ? '+' : '') + rt.d + ')');
+    }
+    await this.say('(경험치·돈·도구는 바뀌지 않습니다)');
   }
 }
+
+// 신청하고 대답을 기다리는 창: "○○에게 대전 신청 중..." + X 로 취소
+class PvpWaitWin extends Win {
+  constructor(nick) { super(); this.nick = nick; this.t = 0; }
+  update() { this.t++; if (Input.trig('B')) { SE.cancel(); this.close('cancel'); } }
+  draw(ctx) {
+    drawWindow(ctx, 56, 128, 400, 104, CHOICE_SKIN);
+    text(ctx, this.nick + '에게 대전 신청 중' + '...'.slice(0, 1 + Math.floor(this.t / 20) % 3), 256, 150, { size: 22, align: 'center' });
+    text(ctx, 'X: 취소', 256, 190, { size: 18, align: 'center', color: '#808080' });
+  }
+}
+
+// 대전 랭킹 (포켓몬센터 랭킹 안내원): 상위 10명 + 내 순위. 레이팅 = 엘로 점수 (처음 1000)
+class PvpRankWin extends Win {
+  constructor(data) { super(); this.d = data; }
+  update() { if (Input.trig('A') || Input.trig('B')) { SE.cancel(); this.close(); } }
+  draw(ctx) {
+    if (Game.world) Game.world.draw(ctx);
+    drawWindow(ctx, 16, 16, 480, 352, CHOICE_SKIN);
+    text(ctx, '대전 랭킹', 40, 30, { size: 26 });
+    text(ctx, '레이팅 · 승 · 패', 472, 36, { size: 18, align: 'right', color: '#808080' });
+    const top = (this.d && this.d.top) || [];
+    if (!top.length) text(ctx, '아직 기록이 없다. 첫 번째 주인공이 되어 보자!', 40, 90, { size: 20 });
+    top.forEach((u, i) => {
+      const y = 70 + i * 25, c = i === 0 ? '#c08000' : '#404040';
+      text(ctx, (i + 1) + '.', 64, y, { size: 20, align: 'right', color: c });
+      textFit(ctx, u.n || '트레이너', 76, y, 200, { size: 20, color: c });
+      text(ctx, String(u.r), 340, y, { size: 20, align: 'right', color: c });
+      text(ctx, u.w + '승 ' + u.l + '패', 464, y, { size: 20, align: 'right', color: '#606060' });
+    });
+    const me = this.d && this.d.me;
+    text(ctx, me ? '나: ' + me.rank + '위 · ' + me.r + '점 · ' + me.w + '승 ' + me.l + '패' : '나: 아직 대전 기록이 없다', 40, 330, { size: 20, color: '#3060c0' });
+  }
+}
+// 포켓몬센터(모든 마을 같은 실내 맵) 왼쪽 위 빈칸에 랭킹 안내원
+INTERIOR_DEFS.PC.npcs.push({ id: 'pvp_rank', x: 2, y: 2, sprite: 'trainer_COOLTRAINER_M', dir: 'down', move: 'still', fixedDir: true, script: 'pvpRank' });
+SCRIPTS.pvpRank = async function () {
+  await say('다른 트레이너와의 대전 랭킹이야! 반투명하게 보이는 트레이너에게 말을 걸면 대전을 신청할 수 있어.', { speaker: '랭킹 안내원' });
+  let d = null;
+  try { const r = await Server.api('/api/astera/pvp/rank'); if (r.ok) d = await r.json(); } catch (e) { }
+  if (!d) { await say('지금은 랭킹을 불러올 수 없다.'); return; }
+  await Game.open(new PvpRankWin(d));
+};
 
 // ── 필드: 반투명 트레이너 앞에서 A → 대전 신청 ──
 {
@@ -471,5 +537,5 @@ class PvpBattle extends Battle {
   };
   // online.js 가 모르는 메시지(대전)는 여기로
   const _recv = Online.recv;
-  Online.recv = function (j) { if (['ch', 'chno', 'start', 'b', 'bye'].includes(j.t)) return Pvp.recv(j); return _recv.call(this, j); };
+  Online.recv = function (j) { if (['ch', 'chno', 'chcancel', 'start', 'b', 'bye', 'rated'].includes(j.t)) return Pvp.recv(j); return _recv.call(this, j); };
 }

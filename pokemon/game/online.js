@@ -77,8 +77,9 @@ const Online = {
   place(p) {
     const sprite = p.g === 'F' ? 'girl_run' : 'boy_run';
     let g = this.ghosts.get(p.id);
-    if (!g) { this.ghosts.set(p.id, new Ghost({ x: p.x, y: p.y, dir: p.d, sprite, nick: p.n })); return; }
-    g.sprite = sprite;
+    // id: 대전 신청할 때 서버에 보내는 접속 번호 (예전엔 빠져 있어서 신청이 서버에서 무시되고 30초 동안 멈춘 듯 보였음)
+    if (!g) { this.ghosts.set(p.id, new Ghost({ id: p.id, x: p.x, y: p.y, dir: p.d, sprite, nick: p.n })); return; }
+    g.sprite = sprite; g.nick = p.n;
     const dx = p.x - g.x, dy = p.y - g.y;
     const dist = Math.abs(dx) + Math.abs(dy);
     if (dist >= 1 && dist <= 4) {
