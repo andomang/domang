@@ -24,6 +24,9 @@ if (html.includes('game/astera.bundle.js')) { console.log('[묶기] 이미 묶�
 
 const tagRe = /[ \t]*<script src="(game\/[^"]+\.js)"><\/script>\r?\n?/g;
 const files = [...html.matchAll(tagRe)].map(m => m[1]);
+// game/local/*.js: 배포에만 넣는 스크립트 (GitHub 에 없는 파일) → 맨 끝에 붙임
+const localDir = path.join(root, 'game', 'local');
+if (fs.existsSync(localDir)) for (const f of fs.readdirSync(localDir).filter(f => f.endsWith('.js')).sort()) files.push('game/local/' + f);
 if (!files.length) { console.error('[묶기] 게임 스크립트 태그를 찾지 못함'); process.exit(1); }
 
 const parts = ["'use strict';"];

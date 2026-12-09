@@ -3,6 +3,11 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.6.1 — 2026-12-09
+
+- 정보 화면 왼쪽 그림을 바꿔 그릴 수 있는 자리(`summaryArtAt`) 추가: 기술 탭에서도 적용, 그때 "종류"·순서 바꾸기 안내는 아래 칸으로
+- 배포 묶음: `game/local/*.js`(저장소에 없는 배포 전용 파일)가 있으면 묶음 끝에 붙임 (`rasp/bundle-pokemon.mjs`)
+
 ## 2.6.0 — 2026-12-09
 
 - 새 파일 `game/items.js` (ability.js 다음): 전투 함수(calcDamage·damage·afterDamage·endOfTurn·effSpeed·doTurn·accRoll·selectBlock·useMove·changeStages·inflict·setWeather·setTerrain·abilityEntry·abContact·tryRun·multiHits·itemLocked)를 감싸 지닌 도구 효과 추가. 매직룸·금제·서투름이면 무효(`heldItem`)

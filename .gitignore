@@ -62,3 +62,5 @@ pokemon/game/art/Audio/
 pokemon/game/art/Graphics/
 pokemon/game/art/Fonts/
 pokemon/game/art/Data/
+# 배포에만 넣는 파일 (사이트에는 올라가지만 GitHub 에는 올리지 않음, bundle-pokemon.mjs 가 묶음 끝에 붙임)
+pokemon/game/local/

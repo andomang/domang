@@ -449,6 +449,9 @@ function waitA() {
 }
 
 // ---------------- 포켓몬 요약 ----------------
+// 정보 화면 왼쪽 그림을 바꿔 그리는 자리: summaryArt(ctx, mon, cx, 바닥y) 가 있고 그렸으면 true (배포 때만 붙는 파일에서 정의)
+const summaryArtAt = (ctx, m, cx, by) => typeof summaryArt === 'function' && summaryArt(ctx, m, cx, by);
+
 class SummaryScreen extends Win {
   constructor(list, idx, opt = {}) {
     super(); this.list = list; this.idx = idx; this.opt = opt;
@@ -578,9 +581,12 @@ class SummaryScreen extends Win {
     text(ctx, m.name, 46, 62, { size: 22, ...WHITE_TEXT });
     text(ctx, String(m.level), 46, 94, { size: 22, color: '#404040', shadow: '#c0c0c0' });
     if (m.gender !== 'N') text(ctx, m.gender === 'M' ? '♂' : '♀', this.opt.learn ? 128 : 178, 62, { size: 22, color: m.gender === 'M' ? '#68b0f8' : '#f88888', shadow: '#383838' });
+    // 바꿔 그린 그림 (기술 탭은 기술 설명을 보는 순서 바꾸기 중에는 원래대로)
+    const art = !this.opt.learn && !(this.page === 2 && this.sortMode) && summaryArtAt(ctx, m, 104, 274);
     if (this.opt.learn) {
       // 기술 배우기 배경(bg_learnmove)은 이름 칸 오른쪽에 빈자리가 있음 → 아이콘을 그곳에 (아래 분류/위력 칸을 가리지 않게)
       drawMonIcon(ctx, m.species, m.shiny, 150, 50, Game.tick);
+    } else if (art) {
     } else if (this.page === 2) {
       drawMonIcon(ctx, m.species, m.shiny, 46, 120, Game.tick);
     } else drawMonSprite(ctx, 'Front', m.species, m.shiny, 104, 270, 2, Game.tick, { sizeMul: 0.85 });
@@ -611,8 +617,10 @@ class SummaryScreen extends Win {
         text(ctx, '명중 ' + (md.a > 0 ? md.a : '---'), 16, 212, { size: 20, color: '#404040', shadow: '#c0c0c0' });
         wrapText(ctx, md.d, 210, 18).slice(0, 5).forEach((l, i) => text(ctx, l, 12, 248 + i * 24, { size: 18, color: '#404040', shadow: '#c0c0c0' }));
       } else {
-        text(ctx, '종류: ' + d.t.map(typeName).join('/'), 12, 200, { size: 20, color: '#404040', shadow: '#c0c0c0' });
-        if (!this.opt.noSort && m.moves.length > 1) text(ctx, 'A: 기술 순서 바꾸기', 12, 236, { size: 18, color: '#404040', shadow: '#c0c0c0' });
+        // 그림이 왼쪽 칸을 차지하면 안내 글은 아래 칸으로
+        const ty = art ? 322 : 200, hy = art ? 356 : 236, tx = art ? 64 : 12;
+        text(ctx, '종류: ' + d.t.map(typeName).join('/'), tx, ty, { size: art ? 16 : 20, color: '#404040', shadow: '#c0c0c0' });
+        if (!this.opt.noSort && m.moves.length > 1) text(ctx, art ? 'A: 순서 바꾸기' : 'A: 기술 순서 바꾸기', tx, hy, { size: art ? 16 : 18, color: '#404040', shadow: '#c0c0c0' });
       }
       return;
     }
