@@ -17,10 +17,14 @@ const Parcels = {
   // 비회원이 이미 받은 소포 (서버에 기록이 없으니 저장 파일로 거름)
   // shortcut: 다른 기기·브라우저 기록을 지우면 또 받을 수 있음, 테스터 기간이 끝나면 비회원 지급을 막을 것
   //   저장 표시만으로는 다른 마을에서 또 받는 제보가 있어서, 이 기기(브라우저)에도 따로 기록해 둘 중 하나라도 있으면 막음
-  gotLocally(id) { return Flags.has('parcel_' + id) || this.deviceGot().includes(id); },
+  //   회원도 게임 저장 표시(Flags)를 함께 봄: 예전엔 회원이 받으면 서버에만 기록해서, 로그인이 풀려 비회원으로 이어 하거나
+  //   비회원으로 받은 뒤 로그인하면 같은 소포를 또 받을 수 있었음 (제보: 한 회원이 3번 받음)
+  //   기기 기록은 비회원만 봄 (같은 기기의 다른 회원 계정까지 막지 않게)
+  gotLocally(id) { return Flags.has('parcel_' + id) || (this.guest() && this.deviceGot().includes(id)); },
   deviceGot() { try { return JSON.parse(localStorage.getItem('astera_parcels_got') || '[]'); } catch (e) { return []; } },
   markGot(id) {
     Flags.set('parcel_' + id);
+    if (!this.guest()) return;
     try { const l = this.deviceGot(); if (!l.includes(id)) { l.push(id); localStorage.setItem('astera_parcels_got', JSON.stringify(l)); } } catch (e) { }
   },
 
@@ -28,7 +32,10 @@ const Parcels = {
     const r = await Server.api('/api/astera/parcels');
     if (!r.ok) throw new Error('parcels ' + r.status);
     let l = await r.json();
-    if (this.guest()) l = l.filter(p => !this.gotLocally(p.id));
+    // 이 저장에서 이미 받은 소포는 빼고, 회원이면 서버에도 받은 것으로 기록해 둠 (머리 위 ! 표시가 다시 안 뜨게, 내용은 버림)
+    const had = l.filter(p => this.gotLocally(p.id));
+    if (!this.guest()) for (const p of had) Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' }).catch(() => { });
+    l = l.filter(p => !had.includes(p));
     this.waiting = l.length;
     return l;
   },
@@ -89,15 +96,14 @@ SCRIPTS.mysteryGift = async function (w, c) {
     await say(['「' + p.title + '」'].concat(p.message ? [p.message] : []), { speaker: '소포' });
     if (!(await yesNo('이 소포를 받으시겠어요?', { speaker: S }))) { await say('알겠어요. 나중에 다시 오시면 드릴게요.', { speaker: S }); continue; }
     let res;
-    if (Parcels.guest()) {
-      if (Parcels.gotLocally(p.id)) { await say('이미 받은 소포예요.', { speaker: S }); continue; }
-      Parcels.markGot(p.id); res = { ok: true, gift: p.gift };
-    }   // 비회원: 목록에 온 내용을 바로 받고 저장에 기록
+    if (Parcels.gotLocally(p.id)) { await say('이미 받은 소포예요.', { speaker: S }); continue; }
+    if (Parcels.guest()) res = { ok: true, gift: p.gift };   // 비회원: 목록에 온 내용을 바로 받음
     else {
       try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' })).json(); }
       catch (e) { res = { ok: false, error: '배송 시스템에 연결할 수 없어요.' }; }
     }
     if (!res.ok) { await say(res.error || '이 소포는 받을 수 없어요.', { speaker: S }); continue; }
+    Parcels.markGot(p.id);   // 회원·비회원 모두 게임 저장에 받은 표시
     const { got, toBox } = Parcels.apply(res.gift || {});
     received++;
     SaveSys.save();   // 받은 즉시 저장 (서버에도 받은 기록이 남아 다시 못 받음)
