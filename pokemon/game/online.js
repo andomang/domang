@@ -8,7 +8,19 @@
 'use strict';
 
 // 다른 트레이너 그림: 보통 캐릭터와 같지만 반투명 + 머리 위 닉네임
+//   움직임: 받은 칸을 줄(path)에 세워 두고 한 칸씩 이어서 걸음. 보낸 사람의 속도(걷기 2·달리기 4)를 그대로 쓰고,
+//   2칸 이상 밀려 있으면 두 배로 걸어 따라잡음. 한 걸음이 끝나는 프레임에 바로 다음 걸음을 시작해 칸 사이에 멈춤이 없음
 class Ghost extends Char {
+  constructor(o) { super(o); this.path = []; this.face = o.dir; }
+  step() {
+    this.update();
+    if (!this.moving && this.path.length) {
+      const [tx, ty, spd] = this.path.shift(), dx = tx - this.x, dy = ty - this.y;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) { this.x = tx; this.y = ty; this.px = this.py = 0; }
+      else this.startMove(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up', this.path.length >= 2 ? Math.min(8, spd * 2) : spd);
+    }
+    if (!this.moving && !this.path.length) this.dir = this.face;   // 제자리에서 방향만 바꾼 것
+  }
   draw(ctx, camX, camY) {
     ctx.save(); ctx.globalAlpha = 0.5;
     super.draw(ctx, camX, camY);
@@ -73,22 +85,21 @@ const Online = {
     else if (j.t === 'cnt') this.count = j.n | 0;
     else if (j.t === 'who' && this.whoRes) { this.whoRes(j.list || []); this.whoRes = null; }
   },
-  // 위치 받기: 바로 옆 칸이면 걸어가는 모습으로, 멀면 순간 이동
+  // 위치 받기: 줄의 마지막 칸에서 새 칸까지 한 칸씩 나눠 줄 세움. 너무 멀거나 너무 밀리면 순간 이동
   place(p) {
     const sprite = p.g === 'F' ? 'girl_run' : 'boy_run';
     let g = this.ghosts.get(p.id);
     // id: 대전 신청할 때 서버에 보내는 접속 번호 (예전엔 빠져 있어서 신청이 서버에서 무시되고 30초 동안 멈춘 듯 보였음)
     if (!g) { this.ghosts.set(p.id, new Ghost({ id: p.id, x: p.x, y: p.y, dir: p.d, sprite, nick: p.n })); return; }
-    g.sprite = sprite; g.nick = p.n;
-    const dx = p.x - g.x, dy = p.y - g.y;
-    const dist = Math.abs(dx) + Math.abs(dy);
-    if (dist >= 1 && dist <= 4) {
-      // 지난번 받은 뒤 걸은 칸(보통 1칸, 탭이 잠깐 멈췄다 돌아오면 여러 칸): 새 자리에 놓고, 예전 자리에서 미끄러지듯 걸어오게 픽셀 오프셋을 줌
-      g.x = p.x; g.y = p.y; g.px = -dx * TILE; g.py = -dy * TILE; g.moving = true;
-      // 멀수록 빨리 걸어 금방 따라잡음. 칸 크기(32)의 약수(2·4·8)여야 오프셋이 정확히 0에서 멈춤
-      g.speed = dist <= 1 ? 2 : dist <= 3 ? 4 : 8;
-    } else if (dist) { g.x = p.x; g.y = p.y; g.px = g.py = 0; g.moving = false; }
-    g.dir = p.d;
+    g.sprite = sprite; g.nick = p.n; g.face = p.d;
+    const spd = [2, 4, 8].includes(p.s) ? p.s : 2;   // 칸 크기(32)의 약수여야 오프셋이 정확히 0에서 멈춤
+    const [lx, ly] = g.path.length ? g.path[g.path.length - 1] : [g.x, g.y];
+    if (Math.abs(p.x - lx) + Math.abs(p.y - ly) > 6 || g.path.length > 8) {
+      g.path = []; g.x = p.x; g.y = p.y; g.px = g.py = 0; g.moving = false; g.dir = p.d; return;
+    }
+    let x = lx, y = ly;
+    while (x !== p.x) { x += Math.sign(p.x - x); g.path.push([x, y, spd]); }
+    while (y !== p.y) { y += Math.sign(p.y - y); g.path.push([x, y, spd]); }
   },
 
   tick() {
@@ -98,7 +109,8 @@ const Online = {
     const m = this.room(), p = Game.world && Game.world.player;
     if (m !== this.lastRoom) { this.lastRoom = m; this.ghosts.clear(); }   // 맵을 옮기면 예전 맵 사람은 바로 지움 (새 맵 목록은 서버가 보내 줌)
     // n = 게임 속 트레이너 이름 (머리 위에 보일 이름. 없으면 서버가 회원 닉네임을 씀)
-    const msg = JSON.stringify(m && p ? { m, x: p.x, y: p.y, d: p.dir, g: Player.gender === 'F' ? 'F' : 'M', n: Player.name || '' } : { m: '' });
+    // s = 걷는 속도 (받는 쪽이 같은 속도로 걸음)
+    const msg = JSON.stringify(m && p ? { m, x: p.x, y: p.y, d: p.dir, s: p.speed || 2, g: Player.gender === 'F' ? 'F' : 'M', n: Player.name || '' } : { m: '' });
     if (msg === this.last) return;
     this.last = msg; this.ws.send(msg);
   },
@@ -106,10 +118,20 @@ const Online = {
   // World.draw 가 캐릭터 목록에 넣어 그림 (같은 맵일 때만 받으므로 그대로 다 그림)
   list(w) {
     if (!this.ws || !this.ghosts.size) return [];
-    for (const g of this.ghosts.values()) g.update();
     return [...this.ghosts.values()];
   }
 };
+
+// 필드가 한 번 진행될 때마다(1초 60번): 다른 트레이너 걸음 진행 + 내 위치가 바뀌었으면 바로 보냄
+//   (예전: 0.1초마다 확인 → 걸음 시작과 보내는 때가 최대 0.1초 어긋나고, 그림 그릴 때 움직여 기기마다 속도가 달랐음)
+{
+  const _update = World.prototype.update;
+  World.prototype.update = function (...a) {
+    const r = _update.apply(this, a);
+    if (Game.world === this) { for (const g of Online.ghosts.values()) g.step(); if (Online.ws) Online.tick(); }
+    return r;
+  };
+}
 
 // 필드 오른쪽 위: 접속 인원 (연결돼 있을 때만, 다른 창이 없을 때)
 {

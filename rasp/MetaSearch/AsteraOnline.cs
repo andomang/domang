@@ -34,6 +34,7 @@ public static class AsteraOnline
         public string Room = "";                // 지금 있는 맵 (빈 값 = 타이틀 등 맵 밖)
         public int X, Y;
         public string Dir = "down", Gender = "M";
+        public int Spd = 2;                     // 걷는 속도 (2 = 걷기, 4 = 달리기): 받는 쪽이 같은 속도로 걸어 자연스럽게 보이게
         public readonly SemaphoreSlim SendLock = new(1, 1);   // 웹소켓은 동시에 두 번 보낼 수 없어서 순서대로
         public int Count; public long WindowStart;            // 초당 메시지 수 제한용
         public int ChTo;                        // 내가 대전을 신청한 상대 (0 = 없음)
@@ -56,7 +57,7 @@ public static class AsteraOnline
     static int _nextId;
     const int MaxPeers = 300;            // 라즈베리파이 보호: 동시 접속 상한
     const int MaxMsgBytes = 8192;        // pos 는 100바이트 남짓, 대전 시작 때 보내는 파티 정보(6마리)가 가장 큼
-    const int MaxMsgsPerSec = 15;        // 게임은 0.1초마다 바뀐 것만 보냄 → 넉넉한 상한
+    const int MaxMsgsPerSec = 25;        // 게임은 칸을 옮길 때마다 보냄 (자전거 초당 15칸) → 넉넉한 상한
 
     // 맵 이름: 게임 맵 키(영문 대문자·숫자·_) + 실내면 "@바깥맵"
     static readonly Regex RoomRe = new(@"^[A-Za-z0-9_]{1,40}(@[A-Za-z0-9_]{0,40})?$", RegexOptions.Compiled);
@@ -304,6 +305,8 @@ public static class AsteraOnline
             if (n.Length is > 0 and <= 12 && !n.Any(char.IsControl)) me.Nick = n;
         }
 
+        // 걷기 속도: 칸 크기(32)의 약수 2·4·8 만 (그 밖의 값이면 걷기)
+        me.Spd = o.TryGetProperty("s", out var se) && se.TryGetInt32(out var sv) && sv is 2 or 4 or 8 ? sv : 2;
         string oldRoom = me.Room;
         me.Room = room; me.X = x; me.Y = y; me.Dir = room.Length > 0 ? d : "down"; me.Gender = g;
 
@@ -334,7 +337,7 @@ public static class AsteraOnline
         return s + (batchim ? "은" : "는");
     }
 
-    static object PosObj(Peer p) => new { t = "pos", id = p.Id, n = p.Nick, x = p.X, y = p.Y, d = p.Dir, g = p.Gender };
+    static object PosObj(Peer p) => new { t = "pos", id = p.Id, n = p.Nick, x = p.X, y = p.Y, d = p.Dir, g = p.Gender, s = p.Spd };
     static byte[] Leave(int id) => JsonSerializer.SerializeToUtf8Bytes(new { t = "leave", id });
 
     // 같은 맵의 다른 사람 모두에게 보냄 (한 명이 느려도 나머지는 기다리지 않게 동시에)
