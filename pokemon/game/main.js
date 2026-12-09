@@ -415,11 +415,14 @@ class World {
     // 풀숲에 보이는 야생 포켓몬: 생기고 사라지기
     this.tickSyms();
     // 야생 포켓몬 (보이지 않는 풀숲 조우는 예전 그대로)
+    //   설정 "풀숲 조우: 보이는 포켓몬만"이면 바깥 풀숲에선 보이지 않는 일반 조우를 건너뜀 (전설·환상 조우와 동굴은 그대로)
+    const symOnly = Player.options.symOnly && this.def.outdoor && !this.def.cave;
     if (this.def.encounters && (this.map.terrain(p.x, p.y) === 2 || this.def.cave) && Player.party.some(m => !m.fainted)) {
       if (chance(this.def.cave ? 0.05 : 0.09)) {
         const r = this.rollWild();
         if (!r) return;
         const { lv, fsp, special } = r;
+        if (symOnly && !special) return;   // 전설·환상은 보이게 나오지 않으므로 이 경우만 예전처럼
         const sp = r.sp;
         if (special) {
           // 관리자 치트 "야생 포켓몬 안 나옴"이면 전설도 안 나옴
@@ -468,7 +471,10 @@ class World {
     for (const c of [...this.syms]) {
       if (--c.ttl <= 0 && (Math.abs(c.x - p.x) > 8 || Math.abs(c.y - p.y) > 6)) this.removeSym(c);
     }
-    if (!d.outdoor || !d.encounters || d.cave || this.syms.length >= 3 || !chance(0.08)) return;
+    // 보이는 포켓몬만 나오게 한 설정이면 더 자주, 더 많이 나타남 (보이지 않는 조우가 빠진 만큼)
+    //   최대 마릿수는 근처(가로 10·세로 8칸 안)만 셈. 멀리 두고 온 포켓몬 때문에 새로 안 나타나는 일이 없게
+    const only = !!Player.options.symOnly;
+    if (!d.outdoor || !d.encounters || d.cave || this.syms.filter(c => Math.abs(c.x - p.x) <= 10 && Math.abs(c.y - p.y) <= 8).length >= (only ? 6 : 3) || !chance(only ? 0.2 : 0.08)) return;
     if (!Player.party.some(m => !m.fainted) || (typeof Cheats !== 'undefined' && Cheats.on('noWild'))) return;
     for (let k = 0; k < 20; k++) {
       const x = p.x + rand(13) - 6, y = p.y + rand(11) - 5;

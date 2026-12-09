@@ -1125,6 +1125,8 @@ class OptionsScreen extends Win {
       ['효과음', Math.round(Audio2.seVol * 10) + '', d => { Audio2.seVol = clamp(Math.round(Audio2.seVol * 10 + d) / 10, 0, 1); o.seVol = Audio2.seVol; SE.cursor(); }],
       ['교체 질문', o.battleShift !== false ? '묻기' : '안 묻기', d => o.battleShift = !(o.battleShift !== false)],
       ['전투 메시지', o.autoBattleText ? '자동 넘김' : '버튼 넘김', d => o.autoBattleText = !o.autoBattleText],
+      // 테스터 건의: 풀숲을 지나가기만 해도 전투가 되지 않고, 보이는 포켓몬과만 전투 (동굴은 예전처럼)
+      ['풀숲 조우', o.symOnly ? '보이는 포켓몬만' : '모두', d => o.symOnly = !o.symOnly],
     ];
   }
   update() {
@@ -1140,13 +1142,50 @@ class OptionsScreen extends Win {
     drawWindow(ctx, 16, 16, 480, 352, CHOICE_SKIN);
     text(ctx, '설정', 40, 34, { size: 26 });
     this.rows.forEach((r, i) => {
-      const y = 76 + i * 33;
+      const y = 74 + i * 27;   // 9줄이 아래 미리보기 창에 겹치지 않게
       if (i === this.i) drawCursorArrow(ctx, 36, y + 2);
       text(ctx, r[0], 60, y, { size: 22 });
       text(ctx, '◀ ' + r[1] + ' ▶', 440, y, { size: 22, align: 'right', color: i === this.i ? '#e05030' : '#484848' });
     });
     const pc = drawSpeechWindow(ctx, 30, 306, 452, 54);
     text(ctx, '대화창 모양 미리보기', 52, 322, { size: 20, color: pc, shadow: pc === '#f8f8f8' ? '#303030' : '#d0d0c8' });
+  }
+}
+
+// ---------------- 포켓기어: 이 지역의 야생 포켓몬 ----------------
+//   지금 맵의 encounters 목록을 나오는 비율 높은 순으로 2열(최대 18마리) 표시. 본 적 없는 포켓몬은 이름을 가림
+class GearScreen extends Win {
+  constructor() {
+    super();
+    const w = Game.world, e = w && w.def.encounters;
+    this.name = w ? w.def.name : '';
+    this.enc = e;
+    if (e && e.list) {
+      const tot = e.list.reduce((a, b) => a + b[1], 0);
+      this.rows = [...e.list].sort((a, b) => b[1] - a[1]).slice(0, 18).map(([s, n]) => [s, Math.max(1, Math.round(n / tot * 100))]);
+    }
+  }
+  update() { if (Input.trig('B') || Input.trig('A')) { SE.cancel(); this.close(); } }
+  draw(ctx) {
+    if (Game.world) Game.world.draw(ctx);
+    drawWindow(ctx, 16, 16, 480, 352, CHOICE_SKIN);
+    text(ctx, '포켓기어', 40, 30, { size: 26 });
+    text(ctx, this.name, 472, 34, { size: 20, align: 'right', color: '#606060' });
+    const e = this.enc;
+    if (!e) { text(ctx, '이 근처에는 야생 포켓몬이 없는 것 같다.', 40, 90, { size: 22 }); return; }
+    text(ctx, '야생 포켓몬  Lv.' + e.min + '~' + e.max, 40, 64, { size: 20, color: '#606060' });
+    if (!this.rows) { text(ctx, '이곳에선 어떤 포켓몬이든 나타날 수 있다!', 40, 110, { size: 22 }); return; }
+    this.rows.forEach(([s, pc], i) => {
+      const x = i < 9 ? 34 : 262, y = 94 + (i % 9) * 29, seen = Player.seen[s];
+      // 아이콘은 64px 라 반으로 줄여 그림. 본 적 없으면 검은 그림자
+      ctx.save(); ctx.translate(x, y - 6); ctx.scale(0.5, 0.5);
+      if (!seen) ctx.filter = 'brightness(0)';
+      drawMonIcon(ctx, s, false, 0, 0, Game.tick, true);
+      ctx.restore();
+      text(ctx, seen ? SPECIES[s].name : '?????', x + 36, y, { size: 20, color: seen ? '#383838' : '#909090' });
+      if (Player.caught[s]) drawImg(ctx, 'Graphics/UI/Pokedex/icon_own.png', x + 168, y + 2);
+      text(ctx, pc + '%', x + 216, y, { size: 20, align: 'right', color: '#606060' });
+    });
   }
 }
 
@@ -1159,7 +1198,8 @@ class StartMenu extends Win {
     if (Player.party.length) a.push(['포켓몬', 'party']);
     // 어디서나 PC 박스 (테스터 건의: 잡은 포켓몬을 센터까지 가지 않고 맡기기·데려오기). 포켓몬센터 PC 와 같은 기능
     if (Player.party.length) a.push(['PC 박스', 'pc']);
-    a.push(['가방', 'bag'], [Player.name, 'card'], ['저장', 'save'], ['설정', 'options'], ['닫기', 'close']);
+    // 포켓기어: 지금 있는 곳에 나오는 야생 포켓몬 목록 (테스터 건의)
+    a.push(['가방', 'bag'], ['포켓기어', 'gear'], [Player.name, 'card'], ['저장', 'save'], ['설정', 'options'], ['닫기', 'close']);
     return a;
   }
   update() {
@@ -1181,6 +1221,7 @@ class StartMenu extends Win {
     if (k === 'party') await Game.open(new PartyScreen({ mode: 'field' }));
     if (k === 'bag') await Game.open(new BagScreen({ mode: 'field' }));
     if (k === 'pc' && Game.world) await SCRIPTS.pcBox(Game.world);
+    if (k === 'gear') await Game.open(new GearScreen());
     if (k === 'card') { Audio2.se('GUI trainer card open'); await Game.open(new TrainerCard()); }
     if (k === 'options') { await Game.open(new OptionsScreen()); SaveSys.saveOptions(); }
     if (k === 'save') {

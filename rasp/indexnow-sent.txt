@@ -21,6 +21,7 @@ https://domang.org/notes/astera-move-animations
 https://domang.org/notes/astera-move-effect-load
 https://domang.org/notes/astera-move-engine
 https://domang.org/notes/astera-pc-anywhere
+https://domang.org/notes/astera-pokegear-sym-only
 https://domang.org/notes/astera-quest-givers
 https://domang.org/notes/astera-snow-caves
 https://domang.org/notes/astera-tester-fixes
