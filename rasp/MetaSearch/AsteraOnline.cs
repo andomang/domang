@@ -23,7 +23,7 @@ public static class AsteraOnline
     {
         public required int Id;                 // 다른 사람에게 보이는 접속 번호 (로그인 아이디는 숨김)
         public required string Uid;             // 로그인 아이디 (서버 안에서 중복 접속 확인용)
-        public required string Nick;
+        public required string Nick;            // 머리 위 이름: 처음엔 회원 닉네임, 게임이 트레이너 이름을 보내면 그걸로
         public required WebSocket Ws;
         public string Room = "";                // 지금 있는 맵 (빈 값 = 타이틀 등 맵 밖)
         public int X, Y;
@@ -109,6 +109,12 @@ public static class AsteraOnline
         string d = o.TryGetProperty("d", out var de) && de.ValueKind == JsonValueKind.String ? de.GetString()! : "";
         string g = o.TryGetProperty("g", out var ge) && ge.ValueKind == JsonValueKind.String && ge.GetString() == "F" ? "F" : "M";
         if (room.Length > 0 && (x < 0 || x > 999 || y < 0 || y > 999 || !Dirs.Contains(d))) return;
+        // 게임 속 트레이너 이름이 오면 그걸 보여 줌 (1~12자, 제어 문자 없음). 없거나 이상하면 회원 닉네임 그대로
+        if (o.TryGetProperty("n", out var ne) && ne.ValueKind == JsonValueKind.String)
+        {
+            string n = ne.GetString()!.Trim();
+            if (n.Length is > 0 and <= 12 && !n.Any(char.IsControl)) me.Nick = n;
+        }
 
         string oldRoom = me.Room;
         me.Room = room; me.X = x; me.Y = y; me.Dir = room.Length > 0 ? d : "down"; me.Gender = g;
