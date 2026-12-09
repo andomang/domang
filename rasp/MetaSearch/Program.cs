@@ -470,7 +470,7 @@ app.Use(async (ctx, next) =>
         // 포켓몬 게임용 픽셀 폰트(둥근모꼴)가 jsdelivr에서 오므로 허용
         "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
         "img-src 'self' data: https:; " +
-        "connect-src 'self' https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
+        "connect-src 'self' wss://domang.org wss://www.domang.org https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
         // 광고는 iframe으로 들어옴
         "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google; " +
         "frame-ancestors 'self'";
@@ -495,6 +495,9 @@ app.UseSession();
 
 app.UseAuthorization();
 
+// 아스테라 다른 트레이너 보기 (웹소켓 /ws/astera, 세션이 필요해서 UseSession 뒤) — AsteraOnline.cs
+app.MapAsteraOnline();
+
 // 접속 IP 추적 미들웨어
 app.Use(async (ctx, next) =>
 {
@@ -502,7 +505,7 @@ app.Use(async (ctx, next) =>
     string ip = GetRealIp(ctx);
     if (!string.IsNullOrEmpty(ip)) tracker.Track(ip);
     var p0 = ctx.Request.Path.Value ?? "";
-    if (HttpMethods.IsGet(ctx.Request.Method) && !p0.StartsWith("/api", StringComparison.OrdinalIgnoreCase) && !p0.StartsWith("/health", StringComparison.OrdinalIgnoreCase))
+    if (HttpMethods.IsGet(ctx.Request.Method) && !p0.StartsWith("/api", StringComparison.OrdinalIgnoreCase) && !p0.StartsWith("/health", StringComparison.OrdinalIgnoreCase) && !p0.StartsWith("/ws", StringComparison.OrdinalIgnoreCase))
         ctx.RequestServices.GetRequiredService<VisitorNotifier>().Visit(ctx);
     await next();
 });

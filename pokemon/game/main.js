@@ -624,6 +624,7 @@ class World {
     this.map.draw(ctx, cx, cy, anim, 'below');
     // 캐릭터 (y 순)
     const list = [...this.chars.filter(c => c.visible && !c.gone)];
+    if (typeof Online !== 'undefined') list.push(...Online.list(this));   // 같은 맵의 다른 트레이너 (online.js, 반투명)
     list.push(this.player);
     if (this.follower && !this.follower.hiddenUntilMove) list.push(this.follower);
     list.sort((a, b) => (a.y * TILE + a.py) - (b.y * TILE + b.py) || (a.follower ? -1 : 0));
