@@ -12,7 +12,8 @@ Object.defineProperty(Mon.prototype, 'ability', {
     if (this.abHidden && hab.length) return hab[0];
     if (!ab.length) return null;
     return ab[(this.abIdx || 0) % ab.length];
-  }
+  },
+  configurable: true,   // panel.js 가 관리자 특성 지정으로 같은 자리에 다시 정의함
 });
 const _monInit = Mon.prototype.calcStats;
 const _monToJSON = Mon.prototype.toJSON;

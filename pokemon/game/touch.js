@@ -31,6 +31,10 @@ const Touch = {
       this.clampEl(e);   // 커져서 화면 밖으로 나가면 안쪽으로
     }
   },
+  // 방향키 모양: 슬라이드 패드(기본) / 십자 버튼 (제보: 버튼식으로도 하고 싶음). 크기처럼 이 기기에만 기억
+  dpadBtn() { try { return localStorage.getItem('astera_dpad') === 'btn'; } catch (e) { return false; } },
+  setDpad(btn) { try { localStorage.setItem('astera_dpad', btn ? 'btn' : 'slide'); } catch (e) { } this.applyDpad(); },
+  applyDpad() { const p = document.querySelector('#tc-pad .pad'); if (p) p.classList.toggle('btn', this.dpadBtn()); },
   init() {
     // 확대/축소 방지
     const vp = document.querySelector('meta[name=viewport]');
@@ -47,14 +51,16 @@ const Touch = {
   build() {
     const wrap = document.createElement('div'); wrap.id = 'touch';
     wrap.innerHTML =
-      '<div id="tc-pad" class="tc-group"><div class="tc-handle">⠿</div><div class="pad"><div class="knob"></div></div></div>' +
+      '<div id="tc-pad" class="tc-group"><div class="tc-handle">⠿</div><div class="pad"><div class="knob"></div>' +
+        // 버튼식 방향키(설정 → 방향키: 버튼)일 때만 보이는 십자 버튼 4개
+        '<div class="arr" data-d="up">▲</div><div class="arr" data-d="left">◀</div><div class="arr" data-d="right">▶</div><div class="arr" data-d="down">▼</div></div></div>' +
       // 닌텐도 배치: 위 X(메뉴) · 오른쪽 A(결정) · 아래 B(취소, 누른 채 이동하면 달리기) · 왼쪽 Y(달리기 켜기/끄기)
       '<div id="tc-btns" class="tc-group"><div class="tc-handle">⠿</div><div class="btns">' +
         '<button data-k="menu" class="x">X<small>메뉴</small></button><button data-k="A" class="a">A<small>결정</small></button>' +
         '<button data-k="B" class="b">B<small>취소·달리기</small></button><button data-k="run" class="y tog">Y<small>달리기</small></button></div></div>' +
       '<div id="tc-sys" class="tc-group"><div class="tc-handle">⠿</div><div class="sys"><button data-k="L">L</button><button data-k="R">R</button><button id="tc-save">저장</button><button id="tc-speed">배속</button><button id="tc-edit">배치</button><button id="tc-panel">설정</button><button id="tc-bug">건의</button></div></div>';
     document.body.appendChild(wrap);
-    this.place(); this.applySize();
+    this.place(); this.applySize(); this.applyDpad();
     this.bindPad(); this.bindButtons(); this.bindDrag();
   },
   // 지금 방향(세로/가로)에 맞는 위치: 그 방향에서 옮겨 둔 위치가 있으면 그것, 없으면 화면 크기로 기본 위치
@@ -73,13 +79,18 @@ const Touch = {
   bindPad() {
     const pad = document.querySelector('#tc-pad .pad'), knob = pad.querySelector('.knob');
     let id = null, cur = null;
-    const setDir = d => { if (d === cur) return; if (cur) this.release(cur); cur = d; if (d) { this.press(d); if (canBuzz()) navigator.vibrate(8); } };
+    const setDir = d => {
+      if (d === cur) return; if (cur) this.release(cur); cur = d;
+      pad.querySelectorAll('.arr').forEach(a => a.classList.toggle('on', a.dataset.d === d));   // 버튼식: 누른 방향 버튼 밝게
+      if (d) { this.press(d); if (canBuzz()) navigator.vibrate(8); }
+    };
     const move = (x, y) => {
       const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const sc = this.size();   // 크기를 바꿨으면 화면 좌표 ↔ 패드 안 좌표가 sc배 차이
       let dx = x - cx, dy = y - cy; const dist = Math.hypot(dx, dy), max = r.width / 2 - 20 * sc;
       if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
-      knob.style.transform = 'translate(' + dx / sc + 'px,' + dy / sc + 'px)';
+      // 버튼식은 손잡이 없이 누른 칸의 방향만 씀 (누른 채 옆 버튼으로 밀면 그 방향으로 바뀜)
+      if (!pad.classList.contains('btn')) knob.style.transform = 'translate(' + dx / sc + 'px,' + dy / sc + 'px)';
       if (dist < 14) { setDir(null); return; }
       setDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     };

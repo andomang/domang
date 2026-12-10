@@ -117,7 +117,8 @@ const Panel = {
       '<label class="chk"><input type="checkbox" id="p-others"' + (o.others !== false ? ' checked' : '') + '> 다른 트레이너 보기 (끄면 나도 안 보임)</label>' +
       '<label class="chk"><input type="checkbox" id="p-nobattle"' + (o.noBattle ? ' checked' : '') + '> 대전 신청 거부</label>' +
       // 모바일 가상 컨트롤러 크기 (테스터 건의). PC에선 컨트롤러가 없으니 숨김
-      (typeof Touch !== 'undefined' && Touch.isMobile ? '<label>컨트롤러 크기 <input type="range" id="p-tcsize" min="6" max="16" value="' + Math.round(Touch.size() * 10) + '"></label>' : '') + '</section>');
+      (typeof Touch !== 'undefined' && Touch.isMobile ? '<label>컨트롤러 크기 <input type="range" id="p-tcsize" min="6" max="16" value="' + Math.round(Touch.size() * 10) + '"></label>' +
+        '<label>방향키 <select id="p-dpad"><option value="slide">슬라이드 패드</option><option value="btn"' + (Touch.dpadBtn() ? ' selected' : '') + '>버튼</option></select></label>' : '') + '</section>');
     // 키 설정
     h.push('<section><h3>키 설정 <button id="p-keyreset" class="sm">초기화</button></h3><table class="keys">' + ACTIONS.map(([a, n]) => {
       const codes = Object.keys(Input.map).filter(c => Input.map[c] === a).map(keyLabel).join(', ') || '-';
@@ -156,6 +157,7 @@ const Panel = {
     on('p-follow', 'change', e => { Player.options.follower = e.target.checked; SaveSys.saveOptions(); if (Game.world) Game.world.setupFollower(true); });
     on('p-dn', 'change', e => { Player.options.dayNight = e.target.checked; SaveSys.saveOptions(); });
     on('p-tcsize', 'input', e => Touch.setSize(e.target.value / 10));
+    on('p-dpad', 'change', e => Touch.setDpad(e.target.value === 'btn'));   // 방향키 모양 (슬라이드 패드 / 버튼)
     on('p-others', 'change', e => { Player.options.others = e.target.checked; SaveSys.saveOptions(); });
     on('p-nobattle', 'change', e => { Player.options.noBattle = e.target.checked; SaveSys.saveOptions(); });
     on('p-vib', 'change', e => { Player.options.vibrate = e.target.checked; SaveSys.saveOptions(); });   // 터치 버튼 햅틱 진동 끄기
@@ -353,9 +355,10 @@ const Admin = {
 // 관리자 특성 지정: 목록에 없는 특성도 강제 지정 가능
 let _abp = Mon.prototype; while (_abp && !Object.getOwnPropertyDescriptor(_abp, 'ability')) _abp = Object.getPrototypeOf(_abp);
 const _abDesc = Object.getOwnPropertyDescriptor(_abp, 'ability');
-Object.defineProperty(Mon.prototype, 'ability', { get() { return this.abOverride || _abDesc.get.call(this); } });
-const _tj = Mon.prototype.toJSON;
-Mon.prototype.toJSON = function () { const o = _tj.call(this); if (this.abOverride) o.ao = this.abOverride; return o; };
+// 원래 Mon 클래스에 붙임 (하위 클래스에 붙이면 저장에서 불러온 포켓몬엔 적용 안 됨 — forms.js 와 같은 이유)
+Object.defineProperty(_MonCls.prototype, 'ability', { get() { return this.abOverride || _abDesc.get.call(this); }, configurable: true });
+const _tj = _MonCls.prototype.toJSON;
+_MonCls.prototype.toJSON = function () { const o = _tj.call(this); if (this.abOverride) o.ao = this.abOverride; return o; };
 const _fj = Mon.fromJSON;
 Mon.fromJSON = function (o) { const m = _fj(o); if (o.ao) m.abOverride = o.ao; return m; };
 

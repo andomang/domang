@@ -838,7 +838,9 @@ Object.assign(Battle.prototype, {
     if (this.leaderPotion > 0 && f.mon.hp < f.mon.maxhp * 0.3 && f.mon.hp > 0) { this.leaderPotion--; return { type: 'foeitem' }; }
     const usable = f.mon.moves.filter(m => m.pp > 0 && MOVES[m.id] && !this.selectBlock(f, m.id));
     if (!usable.length) return { type: 'move', move: 'STRUGGLE' };
-    if (this.wild) return { type: 'move', move: pick(usable).id };
+    // 다이맥스 중엔 변화 기술이 전부 다이월이 됨 → 공격 기술 위주로 (제보: 레이드 거북왕이 다이월만 씀). 가끔(1/6)만 다이월
+    const atk = usable.filter(m => MOVES[m.id].c !== 2);
+    if (this.wild) return { type: 'move', move: pick(f.dyna && atk.length && Math.random() < 5 / 6 ? atk : usable).id };
     let best = null, bestS = -1;
     for (const m of usable) {
       const md = MOVES[m.id], h = MOVE_FX[md.f] || {};
@@ -858,6 +860,7 @@ Object.assign(Battle.prototype, {
         if (/^Add.*FoeSide|^Start.*Weather|^Start.*Terrain/.test(md.f)) s = 30;
       }
       if (fails) s = 0;
+      if (f.dyna && md.c === 2) s = Math.min(s, 10);   // 다이월
       s *= 0.75 + Math.random() * 0.5;
       if (s > bestS) { bestS = s; best = m; }
     }
@@ -1032,6 +1035,8 @@ Object.assign(Battle.prototype, {
     let f = md.f || 'None';
     if (user.dyna && moveId !== 'STRUGGLE') { md = maxMoveData(mon, moveId); f = md.f; }
     else if (user.zArm && moveId !== 'STRUGGLE') { const z = zMoveData(mon, moveId); if (z) { md = { ...z }; f = z.f; user.zArm = false; this.sprites[side].glow = mon.teraOn ? TYPE_COLORS[mon.tera] : null; Audio2.se('Battle ability'); await Game.flash(1); } }
+    // 연출은 실제로 나가는 기술로 (제보: 다이맥스 거북왕이 다이월을 쓰는데 껍질깨기 연출이 나옴). 다이맥스 기술 연출이 없으면 타입 연출
+    const animId = user.dyna && md.key ? md.key : moveId;
     await this.say(user.name + '의 ' + md.name + '!', false);
     if (!opt.called) { user.v.lastMove = moveId; user.v.lastMoveTurn = this.turnNo; }
     (user.v.usedMoves = user.v.usedMoves || {})[moveId] = true;
@@ -1098,7 +1103,7 @@ Object.assign(Battle.prototype, {
     if (md.c === 2 && !selfTarget && target.v.sub > 0 && !isSound(md) && !h.bypassSub && this.ab(user) !== 'INFILTRATOR') { await this.say(failMsg); await this.moveFailed(c); return; }
     // ----- 변화 기술 -----
     if (md.c === 2) {
-      await this.playAnim(md.t, selfTarget ? side : tside, 2, moveId, side);
+      await this.playAnim(md.t, selfTarget ? side : tside, 2, animId, side);
       const ok = await this.statusEffect(user, target, md, f);
       if (ok === false) { await this.say(failMsg); await this.moveFailed(c); }
       else if (ok === null) await this.moveFailed(c);
@@ -1140,7 +1145,7 @@ Object.assign(Battle.prototype, {
       c.hit = i;
       if (target.mon.fainted || user.mon.fainted) break;
       if (i > 0 && h.perHitAcc && !this.alwaysHits(c) && !this.accRoll(c)) break;
-      await this.playAnim(md.t, tside, md.c, moveId, side);
+      await this.playAnim(md.t, tside, md.c, animId, side);
       const r = this.calcDamage(user, target, md, f);
       if (target.v.sub > 0 && !bypassSub) {
         const d = Math.min(r.dmg, target.v.sub); target.v.sub -= d; subHit = true;

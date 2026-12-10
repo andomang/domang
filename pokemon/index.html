@@ -83,6 +83,14 @@
     body.tc-editing #touch .tc-group { outline: 2px dashed #f8d030; outline-offset: 4px; border-radius: 12px; }
     #touch .pad { width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); position: relative; }
     #touch .pad::before { content: '▲\A◀　　▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,.35); font-size: 18px; line-height: 40px; }
+    /* 버튼식 방향키: 원형 패드 대신 십자 버튼 4개 (패드 크기·위치·누르는 판정은 그대로) */
+    #touch .pad .arr { display: none; }
+    #touch .pad.btn { border-radius: 0; background: none; border: none; }
+    #touch .pad.btn::before, #touch .pad.btn .knob { display: none; }
+    #touch .pad.btn .arr { display: flex; position: absolute; width: 50px; height: 50px; align-items: center; justify-content: center; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.45); border-radius: 10px; color: rgba(255,255,255,.8); font-size: 20px; pointer-events: none; }
+    #touch .pad.btn .arr.on { background: rgba(255,255,255,.5); color: #fff; }
+    #touch .pad.btn .arr[data-d="up"] { left: 50px; top: 0; } #touch .pad.btn .arr[data-d="down"] { left: 50px; top: 100px; }
+    #touch .pad.btn .arr[data-d="left"] { left: 0; top: 50px; } #touch .pad.btn .arr[data-d="right"] { left: 100px; top: 50px; }
     #touch .knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: rgba(255,255,255,.45); border: 2px solid rgba(255,255,255,.7); }
     /* ABXY 마름모 (닌텐도 배치): X 위 · A 오른쪽 · B 아래 · Y 왼쪽, 글자 아래 작은 설명 */
     #touch .btns { position: relative; width: 190px; height: 190px; }

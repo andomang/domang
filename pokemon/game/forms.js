@@ -107,15 +107,17 @@ function syncHeldForm(mon) {
   if (Game.world && Game.world.map && Player.party && Player.party.includes(mon)) refreshFollower();
 }
 // item 을 접근자로 바꿔 값이 바뀔 때마다 폼을 맞춤 (기존 코드의 mon.item = x 를 고치지 않아도 됨)
-Object.defineProperty(Mon.prototype, 'item', {
+// 원래 Mon 클래스에 붙임: ability.js 가 Mon 을 하위 클래스로 바꿔 끼워서, 하위 클래스에 붙이면 저장에서 불러온 포켓몬(원래 Mon)엔 없음
+//   (제보: 자시안·자마젠타에게 녹슨검·녹슨방패를 줘도 폼이 안 바뀜 — 새로 잡은 직후엔 되고 다시 접속하면 안 됐음)
+Object.defineProperty(_MonCls.prototype, 'item', {
   get() { return this._item || null; },
   set(v) { this._item = v || null; syncHeldForm(this); },
   configurable: true,
 });
 
 // 합체한 상대(유전자쐐기 등)도 저장·불러오기 (fu = 상대 포켓몬 기록)
-const _formsToJSON = Mon.prototype.toJSON;
-Mon.prototype.toJSON = function () { const o = _formsToJSON.call(this); if (this.fu) o.fu = this.fu; return o; };
+const _formsToJSON = _MonCls.prototype.toJSON;
+_MonCls.prototype.toJSON = function () { const o = _formsToJSON.call(this); if (this.fu) o.fu = this.fu; return o; };
 const _formsFromJSON = Mon.fromJSON;
 Mon.fromJSON = function (o) { const m = _formsFromJSON(o); if (o.fu) m.fu = o.fu; return m; };
 

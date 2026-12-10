@@ -880,23 +880,9 @@ const SCRIPTS = {
   async pcBox(w) {
     Audio2.se('PC open');
     await say(Player.name + J.eunneun(Player.name).slice(Player.name.length) + ' PC의 전원을 켰다.', { auto: 20 });
-    while (true) {
-      const r = await ask('무엇을 하시겠습니까?', ['포켓몬 맡기기', '포켓몬 데려가기', '그만두기']);
-      if (r === 0) {
-        if (Player.party.length <= 1) { await say('마지막 포켓몬은 맡길 수 없어요!'); continue; }
-        const i = await Game.open(new PartyScreen({ mode: 'select', msg: '맡길 포켓몬을 고르세요.' }));
-        if (i < 0) continue;
-        if (Player.party.filter((m, k) => k !== i && !m.fainted).length === 0) { await say('싸울 수 있는 포켓몬이 남지 않게 돼요!'); continue; }
-        const m = Player.party.splice(i, 1)[0];
-        const b = Storage.deposit(m);
-        Audio2.se('GUI storage put down');
-        await say(J.eulreul(m.name) + ' 박스 ' + (b + 1) + '에 맡겼다.');
-        w.setupFollower(true);
-      } else if (r === 1) {
-        await Game.open(new BoxScreen('withdraw'));
-        w.setupFollower(false);
-      } else break;
-    }
+    // 맡기기·데려가기·순서 바꾸기를 한 화면에서 (ui.js BoxScreen)
+    await Game.open(new BoxScreen());
+    w.setupFollower(true);
     Audio2.se('PC close');
   },
   async shop(w) {

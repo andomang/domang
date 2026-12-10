@@ -60,7 +60,8 @@ Object.assign(Battle.prototype, {
     if (this.p.dyna || m.teraOn) return out;
     if (!u.mega && Bag.count('MEGARING') && megaFormFor(m)) out.push('mega');
     if (!u.dyna && Bag.count('DYNAMAXBAND') && canDynamax(m) && !m.origSpecies) out.push('dyna');
-    if (!u.tera && Bag.count('TERAORB')) out.push('tera');
+    // 메가진화·원시회귀한 포켓몬은 테라스탈 불가 (제보: 메가진화와 테라스탈이 같이 됨. 원작도 한 포켓몬에 겹치지 않음)
+    if (!u.tera && Bag.count('TERAORB') && !m.origSpecies) out.push('tera');
     return out;
   },
   // 지금 타입: 테라스탈 > 타입을 바꾸는 기술(v.types: 플라스마프랑켄·속이기 등) > 원래 타입

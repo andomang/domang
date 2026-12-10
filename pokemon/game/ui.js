@@ -803,7 +803,11 @@ async function useItemField(id, noteFn, bagScreen) {
     if (cave) await Game.world.exitInterior(); else await Game.world.warpToHeal();
     return;
   }
-  const t = await Game.open(new PartyScreen({ mode: 'item', item: id, msg: '누구에게 사용할까요?' }));
+  // 테라피스는 50개가 있어야 고를 수 있음 (포켓몬을 고르기 전에 확인)
+  if (/TERASHARD$/.test(id) && Bag.count(id) < 50) { await noteFn('테라피스가 50개 필요하다! (현재 ' + Bag.count(id) + '개)'); return; }
+  // 포켓몬은 여기서 한 번만 고름 (제보: 기술머신·특성캡슐·테라피스는 아래에서 또 골라 두 번 선택해야 했음)
+  const isTM = it.mv && !(it.fl || []).includes('ZCrystal');
+  const t = await Game.open(new PartyScreen({ mode: 'item', item: id, msg: isTM ? moveName(it.mv) + '을(를) 누구에게?' : '누구에게 사용할까요?' }));
   if (t < 0) return;
   const mon = Player.party[t];
   if (it.fl.includes('EvolutionStone') || id === 'LINKINGCORD') {
@@ -814,9 +818,7 @@ async function useItemField(id, noteFn, bagScreen) {
     return;
   }
   if (id === 'ABILITYCAPSULE' || id === 'ABILITYPATCH') {
-    const t = await Game.open(new PartyScreen({ mode: 'select', msg: '누구에게 사용할까요?' }));
-    if (t < 0) return;
-    const mon = Player.party[t], d = mon.data;
+    const d = mon.data;
     if (id === 'ABILITYCAPSULE') {
       if (mon.abHidden || (d.ab || []).length < 2) { await noteFn('효과가 없을 것 같다.'); return; }
       const nx = d.ab[((mon.abIdx || 0) + 1) % d.ab.length];
@@ -831,19 +833,13 @@ async function useItemField(id, noteFn, bagScreen) {
     await noteFn(mon.name + '의 특성이 ' + J.ro(abilityName(mon.ability)) + ' 바뀌었다!');
     return;
   }
-  if (it.mv && !(it.fl || []).includes('ZCrystal')) {
-    const t = await Game.open(new PartyScreen({ mode: 'item', item: id, msg: moveName(it.mv) + '을(를) 누구에게?' }));
-    if (t < 0) return;
-    const mon = Player.party[t];
+  if (isTM) {
     if (!canLearnTM(mon, it.mv)) { await noteFn(J.eunneun(mon.name) + ' ' + J.eulreul(moveName(it.mv)) + ' 배울 수 없다!'); return; }
     if (mon.knows(it.mv)) { await noteFn(J.eunneun(mon.name) + ' 이미 그 기술을 알고 있다!'); return; }
     await learnMoveFlow(mon, it.mv, s => say(s));
     return;
   }
   if (/TERASHARD$/.test(id)) {
-    if (Bag.count(id) < 50) { await noteFn('테라피스가 50개 필요하다! (현재 ' + Bag.count(id) + '개)'); return; }
-    const t = await Game.open(new PartyScreen({ mode: 'select', msg: '테라스탈 타입을 바꿀 포켓몬은?' }));
-    if (t < 0) return;
     const ty = id.replace('TERASHARD', '');
     Bag.remove(id, 50); Player.party[t].tera = ty;
     await noteFn(Player.party[t].name + '의 테라스탈 타입이 ' + typeName(ty) + J.ro(typeName(ty)).slice(typeName(ty).length) + ' 바뀌었다!');
@@ -989,56 +985,121 @@ class ShopScreen extends Win {
 }
 
 // ---------------- PC 박스 ----------------
+// 파티와 박스를 한 화면에서 정리 (제보: 순서대로 들어가기만 해서 불편, 본가처럼 자유롭게 옮기고 싶음)
+//   * 커서 자리 3곳: 박스 칸(0~29) · 왼쪽 파티 칸(0~5) · 위쪽 박스 이름(◀▶ 로 박스 넘기기, 제보: 양 끝에서 넘어가는 게 불편)
+//   * A: 포켓몬 메뉴(옮긴다·상태·놓아준다) / 손에 들고 있으면 그 칸에 놓음(포켓몬이 있으면 서로 바꿈)
+//   * 박스에서 파티로 오면 예전 "데려가기"처럼 회복
+//   shortcut: 박스는 빈칸 없이 앞에서부터 채움(저장·관리자 도구·서버 집계가 그 형식). 빈칸에 놓으면 그 박스 끝으로 감, 빈칸을 남기려면 저장 형식부터 바꿀 것
+const PARTY_SLOT = [[18, 2], [90, 18], [18, 66], [90, 82], [18, 130], [90, 146]];   // 파티 그림(overlay_party) 안의 칸 위치
 class BoxScreen extends Win {
-  constructor(mode) { super(); this.mode = mode; this.box = 0; this.i = 0; this.busy = false; this.msg = mode === 'withdraw' ? '데려갈 포켓몬을 고르세요.' : ''; }
+  constructor() { super(); this.box = Math.min(BoxScreen.lastBox || 0, Player.boxes.length - 1); this.area = 'box'; this.i = 0; this.held = null; this.busy = false; this.msg = ''; }
+  get list() { return this.area === 'party' ? Player.party : this.area === 'box' ? Player.boxes[this.box] : null; }
+  turnBox(d) { this.box = (this.box + d + Player.boxes.length) % Player.boxes.length; BoxScreen.lastBox = this.box; SE.cursor(); }
   update() {
     if (this.busy) return;
-    if (Input.trig('L')) { this.box = (this.box + Player.boxes.length - 1) % Player.boxes.length; SE.cursor(); }
-    if (Input.trig('R')) { this.box = (this.box + 1) % Player.boxes.length; SE.cursor(); }
-    const i = this.i;
-    if (Input.rep('left')) { if (i % 6 === 0) { this.box = (this.box + Player.boxes.length - 1) % Player.boxes.length; this.i += 5; } else this.i--; SE.cursor(); }
-    if (Input.rep('right')) { if (i % 6 === 5) { this.box = (this.box + 1) % Player.boxes.length; this.i -= 5; } else this.i++; SE.cursor(); }
-    if (Input.rep('up')) { this.i = (this.i + 30 - 6) % 30; SE.cursor(); }
-    if (Input.rep('down')) { this.i = (this.i + 6) % 30; SE.cursor(); }
-    if (Input.trig('B')) { SE.cancel(); this.close(); return; }
-    if (Input.trig('A')) {
-      const mon = Player.boxes[this.box][this.i];
-      if (!mon) return;
-      SE.ok(); this.busy = true; this.act(mon).finally(() => this.busy = false);
+    if (Input.trig('L')) this.turnBox(-1);
+    if (Input.trig('R')) this.turnBox(1);
+    const i = this.i, col = i % 6, row = Math.floor(i / 6);
+    const mv = (area, k) => { this.area = area; this.i = k; SE.cursor(); };
+    // 박스 줄(0~4) ↔ 파티 줄(0~2)
+    const toParty = (r, c) => mv('party', Math.min(2, Math.floor(r * 3 / 5)) * 2 + c);
+    const toBox = (pi, c) => mv('box', Math.min(4, Math.round(Math.floor(pi / 2) * 5 / 3)) * 6 + c);
+    if (this.area === 'head') {
+      if (Input.rep('left')) this.turnBox(-1);
+      if (Input.rep('right')) this.turnBox(1);
+      if (Input.rep('down')) mv('box', this.i % 6);
+      if (Input.rep('up')) mv('box', 24 + this.i % 6);
+    } else if (this.area === 'box') {
+      if (Input.rep('left')) { if (col === 0) toParty(row, 1); else mv('box', i - 1); }
+      if (Input.rep('right')) { if (col === 5) toParty(row, 0); else mv('box', i + 1); }
+      if (Input.rep('up')) { if (row === 0) mv('head', col); else mv('box', i - 6); }
+      if (Input.rep('down')) { if (row === 4) mv('head', col); else mv('box', i + 6); }
+    } else {
+      if (Input.rep('left')) { if (i % 2) mv('party', i - 1); else toBox(i, 5); }
+      if (Input.rep('right')) { if (i % 2) toBox(i, 0); else mv('party', i + 1); }
+      if (Input.rep('up')) mv('party', (i + 4) % 6);
+      if (Input.rep('down')) mv('party', (i + 2) % 6);
+    }
+    if (Input.trig('B')) {
+      SE.cancel();
+      if (this.held) { this.putBack(); return; }
+      this.close(); return;
+    }
+    if (Input.trig('A') && this.area !== 'head') {
+      if (!this.held && !this.list[this.i]) return;
+      SE.ok(); this.busy = true; this.act().finally(() => this.busy = false);
     }
   }
-  async act(mon) {
-    const r = await Game.open(new ChoiceBox(['데려간다', '상태를 본다', '놓아준다', '그만둔다'], { cancel: 3, x: 330, y: 200 }));
+  // 이 파티에서 mon 을 빼도 싸울 수 있는 포켓몬이 남는지
+  partyOkWithout(mon) { return Player.party.some(m => m !== mon && !m.fainted); }
+  async act() {
+    const list = this.list, k = this.i, mon = list[k];
+    if (this.held) { this.place(list, k, mon); return; }
+    const inParty = this.area === 'party';
+    const r = await Game.open(new ChoiceBox(['옮긴다', '상태를 본다', '놓아준다', '그만둔다'], { cancel: 3, x: 330, y: 200 }));
     if (r === 0) {
-      if (Player.party.length >= 6) { this.msg = '파티가 가득 찼습니다!'; return; }
-      Player.boxes[this.box].splice(this.i, 1); mon.heal(); Player.party.push(mon);
-      Audio2.se('GUI storage pick up'); this.msg = J.eulreul(mon.name) + ' 데려갔다!';
-    } else if (r === 1) await Game.open(new SummaryScreen(Player.boxes[this.box], this.i));
+      if (inParty && !this.partyOkWithout(mon)) { this.msg = '싸울 수 있는 포켓몬이 남지 않게 돼요!'; return; }
+      list.splice(k, 1); this.held = mon; this.from = { list, k, party: inParty };
+      Audio2.se('GUI storage pick up'); this.msg = J.eulreul(mon.name) + ' 들었다. 놓을 곳에서 A';
+    } else if (r === 1) await Game.open(new SummaryScreen(list, k));
     else if (r === 2) {
+      if (inParty && !this.partyOkWithout(mon)) { this.msg = '싸울 수 있는 포켓몬이 남지 않게 돼요!'; return; }
       const ok = await Game.open(new ChoiceBox(['예', '아니오'], { cancel: 1, x: 400, y: 200 }));
-      if (ok === 0) { Player.boxes[this.box].splice(this.i, 1); this.msg = J.eulreul(mon.name) + ' 놓아주었다. 잘 가!'; }
+      if (ok === 0) { list.splice(k, 1); this.msg = J.eulreul(mon.name) + ' 놓아주었다. 잘 가!'; }
     }
+  }
+  // 들고 있는 포켓몬 놓기: 빈칸이면 그 목록 끝에, 포켓몬이 있으면 서로 바꿔 그 포켓몬을 듦
+  place(list, k, mon) {
+    const h = this.held, toParty = list === Player.party;
+    if (toParty && !this.from.party) h.heal();   // 박스에서 파티로 = 데려가기 (예전과 같이 회복)
+    if (mon) {
+      // 파티의 포켓몬을 박스 포켓몬과 바꿀 때도 싸울 수 있는 포켓몬이 남아야 함
+      if (toParty && h.fainted && !Player.party.some(m => m !== mon && !m.fainted)) { this.msg = '싸울 수 있는 포켓몬이 남지 않게 돼요!'; return; }
+      list[k] = h; this.held = mon; this.from = { list, k, party: toParty };
+      this.msg = J.wagwa(h.name) + ' ' + J.eulreul(mon.name) + ' 바꿨다.';
+    } else { list.push(h); this.held = null; this.msg = J.eulreul(h.name) + ' 놓았다.'; }
+    Audio2.se('GUI storage put down');
+  }
+  // B: 들고 있던 포켓몬을 원래 자리로
+  putBack() { const f = this.from; f.list.splice(Math.min(f.k, f.list.length), 0, this.held); this.held = null; this.msg = ''; }
+  // 지금 커서가 가리키는 아이콘 자리
+  slotXY(area, k) {
+    if (area === 'party') return [6 + PARTY_SLOT[k][0], 18 + PARTY_SLOT[k][1]];
+    if (area === 'head') return [314, -26];
+    return [184 + 2 + (k % 6) * 48, 18 + 46 + Math.floor(k / 6) * 48];
   }
   draw(ctx) {
     drawImg(ctx, 'Graphics/UI/Storage/bg.png', 0, 0) || (ctx.fillStyle = '#9bd', ctx.fillRect(0, 0, 512, 384));
     drawImg(ctx, 'Graphics/UI/Storage/box_' + (this.box % 40) + '.png', 184, 18);
+    const head = this.area === 'head';
     text(ctx, '박스 ' + (this.box + 1), 346, 30, { size: 24, align: 'center', ...WHITE_TEXT });
+    // 박스 이름 양옆 ◀▶ (박스 이름에 커서가 있으면 깜빡이며 강조)
+    const blink = head && Math.floor(Game.tick / 20) % 2 === 0;
+    text(ctx, '◀', 238, 30, { size: 22, ...WHITE_TEXT, color: head ? (blink ? '#f8f800' : '#ffffff') : '#c8d8f0' });
+    text(ctx, '▶', 438, 30, { size: 22, ...WHITE_TEXT, color: head ? (blink ? '#f8f800' : '#ffffff') : '#c8d8f0' });
     const list = Player.boxes[this.box];
     for (let k = 0; k < 30; k++) {
-      const x = 184 + 10 + (k % 6) * 48, y = 18 + 62 + Math.floor(k / 6) * 48;
-      const m = list[k];
-      if (m) drawMonIcon(ctx, m.species, m.shiny, x - 8, y - 16, Game.tick, k !== this.i);
-      if (k === this.i) drawImg(ctx, 'Graphics/UI/Storage/cursor_point_1.png', x, y - 40);
+      const m = list[k]; if (!m) continue;
+      const [x, y] = this.slotXY('box', k);
+      drawMonIcon(ctx, m.species, m.shiny, x, y, Game.tick, !(this.area === 'box' && k === this.i));
     }
-    const sel = list[this.i];
+    // 왼쪽 파티 (그림의 아래 "닫기" 버튼 부분은 잘라 냄)
+    drawImg(ctx, 'Graphics/UI/Storage/overlay_party.png', 0, 0, 172, 214, 6, 18, 172, 214) || (ctx.fillStyle = '#ddd', ctx.fillRect(6, 18, 172, 214));
+    text(ctx, '파티', 92, 236, { size: 18, align: 'center', ...WHITE_TEXT });
+    Player.party.forEach((m, k) => { const [x, y] = this.slotXY('party', k); drawMonIcon(ctx, m.species, m.shiny, x, y, Game.tick, m.fainted || !(this.area === 'party' && k === this.i)); });
+    // 커서 (손에 든 포켓몬은 커서 바로 아래에)
+    const [cx, cy] = this.slotXY(this.area, this.i);
+    if (this.held) drawMonIcon(ctx, this.held.species, this.held.shiny, cx, cy - 16, Game.tick, false);
+    if (!head || this.held) drawImg(ctx, 'Graphics/UI/Storage/' + (this.held ? 'cursor_grab' : 'cursor_point_1') + '.png', cx + 8, cy - 24);
+    // 고른 포켓몬 정보 (들고 있으면 그 포켓몬)
+    const sel = this.held || (this.list && this.list[this.i]);
     if (sel) {
-      drawMonSprite(ctx, 'Front', sel.species, sel.shiny, 90, 190, 1.5, Game.tick);
-      text(ctx, sel.name, 12, 196, { size: 22, ...WHITE_TEXT });
-      text(ctx, 'Lv.' + sel.level, 12, 226, { size: 20, ...WHITE_TEXT });
-      sel.types.forEach((t, i) => drawTypeIcon(ctx, t, 12 + i * 68, 256));
+      textFit(ctx, sel.name + '  Lv.' + sel.level, 10, 262, 168, { size: 20, ...WHITE_TEXT });
+      sel.types.forEach((t, k) => drawTypeIcon(ctx, t, 10 + k * 68, 290));
+      if (sel.item && ITEMS[sel.item]) textFit(ctx, '도구: ' + itemName(sel.item), 10, 312, 168, { size: 16, ...WHITE_TEXT });
     }
     drawWindow(ctx, 4, 334, 504, 46, CHOICE_SKIN);
-    text(ctx, this.msg || 'L/R(Q/E): 박스 변경   Z: 선택   X: 닫기', 18, 346, { size: 20 });
+    textFit(ctx, this.msg || (head ? '◀▶: 박스 넘기기   아래: 박스로' : 'A: 선택·놓기   B: ' + (this.held ? '제자리에 두기' : '닫기') + '   위쪽 박스 이름에서 ◀▶'), 18, 346, 476, { size: 20 });
   }
 }
 
