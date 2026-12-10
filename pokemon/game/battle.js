@@ -584,7 +584,9 @@ class Battle {
       if (!Player.party.some(m => !m.fainted)) {
         await this.say(Player.name + '에게는 싸울 수 있는 포켓몬이 없다!');
         if (!this.wild) {
-          const lose = Math.min(Player.money, Math.floor(Player.money / 2));
+          // 본가(5세대~) 방식: 배지 수에 따른 기본값 × 파티 최고 레벨 (예전엔 가진 돈의 절반이라 너무 많이 잃었음)
+          const base = [8, 16, 24, 36, 48, 64, 80, 100, 120][Math.min(8, Player.badges.length)];
+          const lose = Math.min(Player.money, base * Math.max(...Player.party.map(m => m.level)));
           Player.money -= lose;
           await this.say(this.trainer.name + '에게 ' + lose + '원을 건네주었다...');
         }
