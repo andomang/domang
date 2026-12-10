@@ -11,6 +11,7 @@ https://domang.org/notes/3d-printed-server-tower
 https://domang.org/notes/account-mail-domang
 https://domang.org/notes/account-settings
 https://domang.org/notes/astera-autosave
+https://domang.org/notes/astera-box-seven
 https://domang.org/notes/astera-bug-report
 https://domang.org/notes/astera-first-reports
 https://domang.org/notes/astera-form-items

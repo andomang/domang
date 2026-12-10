@@ -992,7 +992,13 @@ class ShopScreen extends Win {
 //   shortcut: 박스는 빈칸 없이 앞에서부터 채움(저장·관리자 도구·서버 집계가 그 형식). 빈칸에 놓으면 그 박스 끝으로 감, 빈칸을 남기려면 저장 형식부터 바꿀 것
 const PARTY_SLOT = [[18, 2], [90, 18], [18, 66], [90, 82], [18, 130], [90, 146]];   // 파티 그림(overlay_party) 안의 칸 위치
 class BoxScreen extends Win {
-  constructor() { super(); this.box = Math.min(BoxScreen.lastBox || 0, Player.boxes.length - 1); this.area = 'box'; this.i = 0; this.held = null; this.busy = false; this.msg = ''; }
+  constructor() {
+    super(); this.box = Math.min(BoxScreen.lastBox || 0, Player.boxes.length - 1); this.area = 'box'; this.i = 0; this.held = null; this.busy = false; this.msg = '';
+    // 예전 버그(바꾼 뒤 B)로 파티가 7마리 이상이 된 저장 복구: 넘친 포켓몬은 빈자리 있는 박스로
+    while (Player.party.length > 6) { const b = Player.boxes.find(x => x.length < 30); if (!b) break; b.push(Player.party.pop()); }
+  }
+  // 목록 최대 칸 수 (파티 6, 박스 30)
+  static cap(list) { return list === Player.party ? 6 : 30; }
   get list() { return this.area === 'party' ? Player.party : this.area === 'box' ? Player.boxes[this.box] : null; }
   turnBox(d) { this.box = (this.box + d + Player.boxes.length) % Player.boxes.length; BoxScreen.lastBox = this.box; SE.cursor(); }
   update() {
@@ -1061,7 +1067,12 @@ class BoxScreen extends Win {
     Audio2.se('GUI storage put down');
   }
   // B: 들고 있던 포켓몬을 원래 자리로
-  putBack() { const f = this.from; f.list.splice(Math.min(f.k, f.list.length), 0, this.held); this.held = null; this.msg = ''; }
+  // 바꾼 뒤에는 원래 자리에 다른 포켓몬이 들어가 있어 그 목록이 꽉 찼을 수 있음 → 그땐 넣지 않고 빈칸을 고르게 함
+  putBack() {
+    const f = this.from;
+    if (f.list.length >= BoxScreen.cap(f.list)) { SE.buzz(); this.msg = '원래 자리가 찼어요. 빈칸이나 다른 포켓몬 위에 놓아 주세요.'; return; }
+    f.list.splice(Math.min(f.k, f.list.length), 0, this.held); this.held = null; this.msg = '';
+  }
   // 지금 커서가 가리키는 아이콘 자리
   slotXY(area, k) {
     if (area === 'party') return [6 + PARTY_SLOT[k][0], 18 + PARTY_SLOT[k][1]];
