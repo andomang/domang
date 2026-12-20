@@ -475,6 +475,13 @@ app.UseStaticFiles(new StaticFileOptions
         var ext = Path.GetExtension(path.Value ?? "").ToLowerInvariant();
         if (path.StartsWithSegments("/pokemon") && (ext == ".js" || ext == ".json" || ext == ".html"))
             ctx.Context.Response.Headers.CacheControl = "no-cache";
+        // 비회원 저장 옮기기 페이지(pokemon/game/migrate.html): 새 게임 주소가 보이지 않는 틀로 열어야 해서 그 주소에서만 띄울 수 있게
+        //   (정적 파일은 아래 보안 헤더 미들웨어까지 가지 않으므로 여기서 붙임)
+        if (path.Equals("/pokemon/game/migrate.html", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors https://" + SiteHosts.Astera;
+            ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        }
     }
 });
 
@@ -506,12 +513,6 @@ app.Use(async (ctx, next) =>
         // 광고는 iframe으로 들어옴
         "frame-src 'self' https://domang.org https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.daum.net https://*.kakao.com https://*.daumcdn.net; " +
         "frame-ancestors 'self'";
-    // 비회원 저장 옮기기 페이지(pokemon/game/migrate.html)는 새 게임 주소가 보이지 않는 틀로 열어야 해서, 그 주소에만 허용
-    if (ctx.Request.Path.Equals("/pokemon/game/migrate.html", StringComparison.OrdinalIgnoreCase))
-    {
-        ctx.Response.Headers.Remove("X-Frame-Options");
-        ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors https://" + SiteHosts.Astera;
-    }
 
     // ── HTML 페이지 캐시 방지 (로그아웃 후 뒤로가기 시 로그인 상태 잔존 방지) ──
     if (!ctx.Request.Path.StartsWithSegments("/lib") &&

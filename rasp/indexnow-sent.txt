@@ -60,6 +60,7 @@ https://domang.org/notes/search-snippet-load-failed
 https://domang.org/notes/server-status-monitoring
 https://domang.org/notes/site-about-contact-split
 https://domang.org/notes/site-donate-button
+https://domang.org/notes/site-donate-qr
 https://domang.org/notes/sitexray-members-only
 https://domang.org/notes/sitexray-recheck
 https://domang.org/notes/sitexray-ssrf

@@ -52,7 +52,21 @@ Input.beginFrame = function () {
 };
 function keyLabel(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '방향').replace('Left', '←').replace('Right', '→').replace('Up', '↑').replace('Down', '↓').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Space', 'Space'); }
 // 후원 링크 (비우면 버튼이 안 보임)
+//   카카오페이 송금 링크는 휴대폰에서만 열림 (PC 브라우저엔 카카오페이가 404) → PC 에서 누르면 QR 창을 띄움
+//   QR 그림 game/donate-qr.svg 는 이 링크로 미리 만든 것: 링크를 바꾸면 QR 도 다시 만들어야 함
 const DONATE_URL = 'https://qr.kakaopay.com/FKYfdLc2Z';
+const DonateQR = {
+  open() {
+    let d = document.getElementById('donate-qr');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'donate-qr'; d.setAttribute('aria-labelledby', 'donate-qr-title');
+      d.innerHTML = '<h2 id="donate-qr-title">휴대폰으로 찍어 주세요</h2><img src="game/donate-qr.svg" width="200" height="200" alt="카카오페이 송금 QR 코드">' +
+        '<p>카카오페이 송금은 휴대폰에서만 열려요.<br>휴대폰 카메라로 QR 코드를 찍으면 송금 화면이 열립니다.</p><form method="dialog"><button type="submit">닫기</button></form>';
+      document.body.appendChild(d);
+    }
+    d.showModal();
+  },
+};
 
 function toast(msg) {
   const t = document.getElementById('toast'); if (!t) return;
@@ -92,7 +106,7 @@ const Panel = {
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
     // 후원(카카오페이 송금코드): 건의하기 바로 아래. 링크가 바뀌면 DONATE_URL 만 고치면 됨 (사이트 쪽은 appsettings Donate:KakaoPay)
-    if (DONATE_URL) h.push('<a class="wide donate" href="' + DONATE_URL + '" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>');
+    if (DONATE_URL) h.push('<a id="p-donate" class="wide donate" href="' + DONATE_URL + '" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>');
     // 시즌 고르기: 기본은 시즌 2(테스트 버전), 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)
     h.push(Season.is2()
       ? '<div class="muted">지금: 시즌 2 「두 개의 시간」 <span class="badge">테스트 버전</span></div><button id="p-season" class="wide">옛날 게임(시즌 1) 하기</button>'
@@ -154,6 +168,8 @@ const Panel = {
     on('p-logout', 'click', () => { Account.logout(); toast('로그아웃했습니다'); this.render(); });
     on('p-admin', 'click', () => Admin.open());
     on('p-bug', 'click', () => BugReport.open());
+    // 후원: 휴대폰(터치)은 링크 그대로, PC 는 QR 창
+    on('p-donate', 'click', e => { if (matchMedia('(pointer: coarse)').matches || !window.HTMLDialogElement) return; e.preventDefault(); DonateQR.open(); });
     on('p-season', 'click', () => Season.switchTo(Season.is2() ? 1 : 2));
     on('p-close', 'click', () => document.body.classList.remove('show-side'));
     this.el.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));

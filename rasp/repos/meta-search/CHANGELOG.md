@@ -2,6 +2,11 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.15.1 — 2026-12-21
+
+- 후원 버튼(`_Donate.cshtml`): PC(마우스)에서 누르면 QR 코드 창(`wwwroot/img/donate-qr.svg`)을 띄움. 카카오페이 송금 링크는 PC 브라우저에서 404라서. 설정 링크가 QR 을 만든 링크와 다르면 QR 창 없이 링크만 엶
+- 2.15.0 의 `migrate.html` 보안 헤더(CSP `frame-ancestors`)가 정적 파일이라 실제로는 붙지 않던 것을 `UseStaticFiles` 의 `OnPrepareResponse` 에서 붙이도록 고침
+
 ## 2.15.0 — 2026-12-21
 
 - 후원 버튼 부품 `Pages/Shared/_Donate.cshtml`: 설정 `Donate:KakaoPay` 에 카카오페이 송금코드(`https://qr.kakaopay.com/...`)가 있을 때만 보임. 메인 페이지 바닥글에 넣음

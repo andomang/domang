@@ -55,8 +55,16 @@
     /* 버그 건의: 패널 맨 위 버튼 + 입력 창 (관리자 도구 창과 같은 모양) */
     /* 후원 버튼: 건의하기 아래, 눈에 덜 띄게 테두리만 */
     #side a.donate { display: block; box-sizing: border-box; text-align: center; margin: 0 0 10px; padding: 7px 10px; border: 1px solid #3a4470; border-radius: 6px; color: #f8d030; text-decoration: none; font-size: 14px; }
-    #side a.donate small { color: #b8bfd8; }
+    #side a.donate small { display: block; margin-top: 2px; color: #b8bfd8; }   /* 좁은 패널에서 애매하게 줄바꿈되지 않게 아예 둘째 줄로 */
     #side a.donate:hover, #side a.donate:focus-visible { border-color: #f8d030; }
+    /* PC 후원 QR 창 (panel.js DonateQR) */
+    #donate-qr { border: 1px solid #3a4470; border-radius: 10px; padding: 20px; max-width: min(300px, calc(100vw - 32px)); text-align: center; background: #1a2040; color: #e8ecf8; }
+    #donate-qr::backdrop { background: rgba(0, 0, 0, .55); }
+    #donate-qr h2 { font-size: 17px; margin: 0 0 12px; color: #f8d030; }
+    #donate-qr img { display: block; margin: 0 auto; width: 200px; height: 200px; max-width: 100%; background: #fff; border-radius: 6px; }
+    #donate-qr p { font-size: 13px; line-height: 1.5; word-break: keep-all; margin: 12px 0 14px; color: #b8bfd8; }
+    #donate-qr button { padding: 7px 18px; border: 1px solid #3a4470; border-radius: 6px; background: transparent; color: #e8ecf8; font: inherit; cursor: pointer; }
+    #donate-qr button:hover, #donate-qr button:focus-visible { border-color: #f8d030; }
     #side button.bugbtn { background: #e05030; font-weight: bold; margin: 0 0 10px; padding: 8px 10px; }
     #bugbox { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 45; }
     #bugbox .modal { width: 480px; max-width: 94vw; background: #151a33; color: #dde; border: 2px solid #e05030; border-radius: 12px; padding: 14px 18px; font-size: 14px; box-sizing: border-box; }
