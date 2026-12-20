@@ -102,6 +102,20 @@ let lastBattleResult = null;
   };
   const _load = W.load;
   W.load = function (...args) { fledTrainers.clear(); return _load.apply(this, args); };
+  // 켜 둔 치트를 잊고 "트레이너가 안 덤빈다"처럼 버그로 착각하지 않게, 필드 오른쪽 위에 작게 표시
+  const _draw = W.draw;
+  W.draw = function (ctx) {
+    _draw.apply(this, arguments);
+    if (!Account.admin) return;
+    const on = Cheats.list.filter(c => Cheats.on(c[0])).map(c => c[1]);
+    if (!on.length) return;
+    const s = '치트: ' + on.join(' · ');
+    ctx.save(); ctx.font = 'bold 12px sans-serif';
+    const w = Math.min(500, ctx.measureText(s).width + 12);
+    ctx.fillStyle = 'rgba(120,0,0,0.7)'; ctx.fillRect(506 - w, 6, w, 18);
+    ctx.fillStyle = '#ffd8d8'; ctx.textBaseline = 'middle'; ctx.fillText(s, 512 - w, 15, w - 12);
+    ctx.restore();
+  };
 
   const _wild = wildBattle;
   // eslint-disable-next-line no-global-assign

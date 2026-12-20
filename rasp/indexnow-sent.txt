@@ -15,6 +15,7 @@ https://domang.org/notes/account-settings
 https://domang.org/notes/astera-autosave
 https://domang.org/notes/astera-box-seven
 https://domang.org/notes/astera-bug-report
+https://domang.org/notes/astera-evolution-ground
 https://domang.org/notes/astera-first-reports
 https://domang.org/notes/astera-form-items
 https://domang.org/notes/astera-ghost-smooth

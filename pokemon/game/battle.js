@@ -94,7 +94,7 @@ class Battle {
     // 상대 포켓몬
     const fs = this.sprites.f;
     if (this.f && fs.visible) {
-      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y, 2 * fs.scale, t, { alpha: fs.alpha, flash: fs.flash, glow: fs.glow, bright: fs.bright, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, fs.scale > 1.2 ? 250 : 210) });
+      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y, 2 * fs.scale, t, { ground: !this.floats(this.f.mon), alpha: fs.alpha, flash: fs.flash, glow: fs.glow, bright: fs.bright, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, fs.scale > 1.2 ? 250 : 210) });
     }
     // 상대 트레이너
     if (this.trainerSlide.showF && this.trainer) {
@@ -105,7 +105,7 @@ class Battle {
     // 내 포켓몬
     const ps = this.sprites.p;
     if (this.p && ps.visible) {
-      drawMonSprite(ctx, 'Back', this.p.mon.species, this.p.mon.shiny, 128 + ps.x, 312 + ps.y, 2.6 * ps.scale, t, { alpha: ps.alpha, flash: ps.flash, glow: ps.glow, bright: ps.bright, sizeMul: this.sizeMul(this.p.mon, 'Back', 2.6 * ps.scale, ps.scale > 1.2 ? 270 : 250) });
+      drawMonSprite(ctx, 'Back', this.p.mon.species, this.p.mon.shiny, 128 + ps.x, 312 + ps.y, 2.6 * ps.scale, t, { ground: !this.floats(this.p.mon), alpha: ps.alpha, flash: ps.flash, glow: ps.glow, bright: ps.bright, sizeMul: this.sizeMul(this.p.mon, 'Back', 2.6 * ps.scale, ps.scale > 1.2 ? 270 : 250) });
     }
     // 내 트레이너 뒷모습
     if (this.trainerSlide.showP) {
@@ -148,6 +148,8 @@ class Battle {
       this.foeParty.forEach((m, i) => drawImg(ctx, 'Graphics/UI/Battle/icon_ball' + (m.fainted ? '_faint' : (m.status ? '_status' : '')) + (m.status && !m.fainted ? '.PNG' : '.png'), 0, 0, 30, 30, 20 + i * 30, 100, 30, 30));
     }
   }
+  // 원래 떠 있는 포켓몬 (특성 부유): 그림의 아래 여백을 그대로 둬서 공중에 뜬 모습 유지
+  floats(mon) { const d = SPECIES[mon.species] || {}; return (d.ab || []).concat(d.hab || []).includes('LEVITATE'); }
   sizeMul(mon, kind, sc = 2, cap = 210) {
     const p = monSpritePath(kind, mon.species, mon.shiny); const im = p && img(p);
     if (!im) return 1;

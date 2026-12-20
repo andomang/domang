@@ -89,13 +89,30 @@ function drawMonSprite(ctx, kind, species, shiny, cx, by, scale, frameTick, opts
   const f = opts.still ? 0 : Math.floor(frameTick / 3) % nf;
   const s = scale * (opts.sizeMul || 1);
   const w = fh * s, h = fh * s;
+  // opts.ground: 그림 아래쪽 빈 여백만큼 내려서 발끝을 땅선(by)에 맞춤 (여백이 큰 그림은 공중에 떠 보였음)
+  const lift = opts.ground ? footPad(im, fh) * s : 0;
   ctx.save();
   if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
-  if (opts.flash) ctx.filter = 'brightness(3)';
+  if (opts.filter) ctx.filter = opts.filter;   // 직접 지정 (진화 연출의 은은한 빛)
+  else if (opts.flash) ctx.filter = 'brightness(3)';
   else if (opts.bright) ctx.filter = 'brightness(' + opts.bright + ')';   // 기술 연출 중 번쩍임·어두워짐
   else if (opts.glow) ctx.filter = 'drop-shadow(0 0 4px ' + opts.glow + ') drop-shadow(0 0 8px ' + opts.glow + ')';
-  ctx.drawImage(im, f * fh, 0, fh, fh, Math.round(cx - w / 2), Math.round(by - h), Math.round(w), Math.round(h));
+  ctx.drawImage(im, f * fh, 0, fh, fh, Math.round(cx - w / 2), Math.round(by - h + lift), Math.round(w), Math.round(h));
   ctx.restore();
+}
+// 그림 첫 프레임의 아래쪽 투명 줄 수 (한 번 재고 그림에 기억해 둠). 읽기 실패하면 0 = 예전 그대로
+function footPad(im, fh) {
+  if (im._pad !== undefined) return im._pad;
+  im._pad = 0;
+  try {
+    const c = document.createElement('canvas'); c.width = fh; c.height = fh;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0, fh, fh, 0, 0, fh, fh);
+    const d = g.getImageData(0, 0, fh, fh).data;
+    let y = fh - 1;
+    for (; y > 0; y--) { let hit = false; for (let x = 0; x < fh; x++) if (d[(y * fh + x) * 4 + 3] > 16) { hit = true; break; } if (hit) break; }
+    im._pad = Math.max(0, fh - 1 - y);
+  } catch (e) { }
+  return im._pad;
 }
 function drawMonIcon(ctx, species, shiny, x, y, tick, still) {
   const p = monSpritePath('Icons', species, shiny);

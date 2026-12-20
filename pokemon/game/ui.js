@@ -907,14 +907,61 @@ class EvolutionScene extends Win {
     if (this.prevBGM) Audio2.playBGM(this.prevBGM);
     this.close();
   }
+  // 진화 중 배경 연출: 어두운 막 + 천천히 도는 빛줄기 + 아래에서 떠오르는 빛 알갱이
+  drawEvoAura(ctx, t, e) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,16,40,' + (0.35 + e * 0.25).toFixed(2) + ')'; ctx.fillRect(0, 0, 512, 384);
+    ctx.translate(256, 200); ctx.rotate(t / 240);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate(Math.PI / 5);
+      ctx.fillStyle = 'rgba(120,190,255,' + (0.04 + e * 0.06).toFixed(3) + ')';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, -300); ctx.lineTo(18, -300); ctx.closePath(); ctx.fill();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const n = 14 + Math.floor(e * 20);
+    for (let i = 0; i < n; i++) {
+      const sx = (i * 97) % 300 + 106, life = ((t * (1 + i % 3) + i * 53) % 160) / 160;
+      const x = sx + Math.sin(t / 20 + i) * 8, y = 270 - life * 220, r = 1.5 + (i % 3);
+      ctx.fillStyle = 'rgba(200,240,255,' + (Math.sin(life * Math.PI) * 0.9).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // 진화 완료 빛 고리 (k: 0→1)
+  drawEvoBurst(ctx, k) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const a = (1 - k);
+    ctx.strokeStyle = 'rgba(170,225,255,' + (a * 0.9).toFixed(2) + ')'; ctx.lineWidth = 6 * a + 1;
+    ctx.beginPath(); ctx.arc(256, 190, 30 + k * 220, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 16; i++) {
+      const ang = i * Math.PI / 8, d = 40 + k * 170;
+      ctx.fillStyle = 'rgba(255,245,200,' + (a * 0.9).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(256 + Math.cos(ang) * d, 190 + Math.sin(ang) * d * 0.8, 3 * a + 1, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   draw(ctx) {
     drawImg(ctx, 'Graphics/UI/evolution_bg.png', 0, 0) || (ctx.fillStyle = '#000', ctx.fillRect(0, 0, 512, 384));
     const t = Game.tick;
     if (this.phase === 1) {
-      const k = Math.sin(t / Math.max(2, 14 - t % 360 / 30)) > 0;
-      drawMonSprite(ctx, 'Front', k ? this.oldSpecies : this.target, this.mon.shiny, 256, 250, 2, t, { flash: true, still: true });
+      // 진화 중: 하얗게 번쩍이던 실루엣 대신, 은은한 푸른 빛을 두른 채 옛 모습↔새 모습이 작아졌다 커지며 바뀜 (점점 빨라짐)
+      if (this.t1 === undefined) this.t1 = t;
+      const e = Math.min(1, (t - this.t1) / 360);           // 진행도 0→1
+      this.drawEvoAura(ctx, t, e);
+      const ph = (t - this.t1) * (0.05 + e * 0.35);          // 바뀌는 속도
+      const sn = Math.sin(ph);
+      const glow = 'rgba(150,220,255,' + (0.6 + e * 0.4).toFixed(2) + ')';
+      drawMonSprite(ctx, 'Front', sn > 0 ? this.oldSpecies : this.target, this.mon.shiny, 256, 250, 2, t, {
+        still: true, sizeMul: 0.72 + 0.28 * Math.abs(sn), ground: true,
+        filter: 'brightness(' + (1.15 + e * 0.35).toFixed(2) + ') saturate(' + (1 - e * 0.5).toFixed(2) + ') drop-shadow(0 0 6px ' + glow + ') drop-shadow(0 0 14px ' + glow + ')'
+      });
     } else {
-      drawMonSprite(ctx, 'Front', this.phase === 3 ? this.target : this.oldSpecies, this.mon.shiny, 256, 250, 2, t);
+      if (this.phase === 3 && this.t3 === undefined) this.t3 = t;
+      const b = this.t3 !== undefined ? t - this.t3 : 99;
+      // 진화 완료 순간: 하얀 화면 대신 빛 고리가 퍼지고 반짝이가 흩어짐 (약 0.8초)
+      if (b < 48) this.drawEvoBurst(ctx, b / 48);
+      drawMonSprite(ctx, 'Front', this.phase === 3 ? this.target : this.oldSpecies, this.mon.shiny, 256, 250, 2, t, { ground: true, sizeMul: b < 12 ? 1.08 - b * 0.0067 : 1 });
     }
     if (this.msg) {
       const col = drawSpeechWindow(ctx, 8, 280, 496, 96);
