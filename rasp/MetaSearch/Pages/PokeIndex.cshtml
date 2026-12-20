@@ -101,13 +101,11 @@
         @@media (max-width: 640px) { .enc-rule { grid-template-columns: 1fr; gap: 2px; } }
     </style>
     <!-- 구글 애드센스 (설정에 게시자 ID가 있을 때만, 제외 경로 제외) -->
-    <partial name="_AdHead" />
+    @* 팬게임 소개 페이지에는 광고를 넣지 않음 (원작 저작권 — 광고 정책) *@
 </head>
 <body class="p-poke">
     <script>document.documentElement.classList.add('js');</script>
     <!-- 광고: 넓은 화면(1290px 이상)에서 본문 양옆 고정 -->
-    <aside class="ad-side ad-left" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
-    <aside class="ad-side ad-right" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
     <div class="wrap">
         <!-- 상단: 포트폴리오로 / 테마 전환 / 바로가기 -->
         <header class="topbar">
@@ -154,7 +152,6 @@
             </section>
 
             <!-- 광고: 본문 중간 (버튼·링크와 떨어진 자리) -->
-            <div class="ad-mid"><partial name="_AdUnit" model='@("inline")' /></div>
 
             <!-- 출현 정보 (확률 요약 + 접힌 지역별 표) -->
             <section class="block">
@@ -405,7 +402,6 @@
             </section>
 
             <!-- 광고: 본문 끝(기술 소개)과 '열기' 버튼 구역 사이 — 링크·버튼에 붙지 않게 위아래 여백 + 구분선 -->
-            <div class="ad-mid"><partial name="_AdUnit" model='@("inline")' /></div>
             <!-- 직접 써 보기 -->
             <section class="cta">
                 <p>지금 모험을 시작하세요.</p>

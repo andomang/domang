@@ -1,4 +1,6 @@
 https://domang.org/
+https://domang.org/about
+https://domang.org/contact
 https://domang.org/driveindex
 https://domang.org/metaindex
 https://domang.org/metasearch
@@ -53,6 +55,7 @@ https://domang.org/notes/search-console-reports
 https://domang.org/notes/search-quality-evaluation
 https://domang.org/notes/search-snippet-load-failed
 https://domang.org/notes/server-status-monitoring
+https://domang.org/notes/site-about-contact-split
 https://domang.org/notes/sitexray-members-only
 https://domang.org/notes/sitexray-recheck
 https://domang.org/notes/sitexray-ssrf

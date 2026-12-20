@@ -1,3 +1,4 @@
+using MetaSearch.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -12,7 +13,7 @@ public class LogoutModel : PageModel
         HttpContext.Session.Clear();
 
         // 자동 로그인 쿠키 삭제 (설정 쿠키 포함)
-        Response.Cookies.Delete("UserID");
+        AutoLogin.Clear(HttpContext);
         Response.Cookies.Delete("DarkMode");
         Response.Cookies.Delete("Language");
 

@@ -85,7 +85,7 @@ const Panel = {
     // 맨 위: domang.org 홈으로 나가는 링크 (모바일은 '설정' 버튼으로 이 패널을 열면 보임)
     // 모바일: 패널이 아래 '설정' 버튼을 가려도 닫을 수 있게 맨 위에 닫기 (PC 에서는 CSS 로 숨김)
     h.push('<button id="p-close" class="side-close" aria-label="설정 닫기">닫기 ✕</button>');
-    h.push('<a class="home" href="/">← domang.org 홈</a>');
+    h.push('<a class="home" href="' + (location.hostname.endsWith('domang.org') ? 'https://domang.org/' : '/') + '">← domang.org 홈</a>');   // 게임 주소(astera.domang.org)에서는 / 가 게임이라 본 사이트 주소로
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
     h.push('<h2>개인 설정</h2>');

@@ -47,6 +47,8 @@ builder.Services.AddSession(opt =>
     opt.Cookie.IsEssential = true;
     opt.Cookie.SecurePolicy = CookieSecurePolicy.Always;  // HTTPS에서만 전송
     opt.Cookie.SameSite = SameSiteMode.Lax;               // CSRF 방지
+    // 게임(astera.domang.org)에서도 같은 로그인을 쓰도록 하위 도메인까지 쿠키 공유 (개발 중 localhost 에서는 붙이지 않음)
+    if (!builder.Environment.IsDevelopment()) opt.Cookie.Domain = SiteHosts.CookieDomain;
 });
 
 // HttpContextAccessor (Lang 등에서 세션 접근용)
@@ -284,6 +286,29 @@ static string ComputePokemonVersion(string root)
     return Convert.ToHexString(md5.Hash!)[..10].ToLowerInvariant();
 }
 
+// ── 게임 전용 주소 (astera.domang.org) ──
+// 애드센스 등 광고 심사에서 사이트와 팬게임을 나누려고 게임을 하위 도메인으로 옮김 (같은 앱이 두 주소를 함께 받음)
+//   astera.domang.org/        → 게임 첫 화면 (/pokemon 과 같은 내용)
+//   astera.domang.org/게임용 경로(/pokemon/…, /api/…, /ws/…, /pokeindex, 그림·글꼴) → 그대로
+//   astera.domang.org/그 밖   → domang.org 의 같은 주소로 보냄
+//   domang.org/pokemon·/pokeindex → SiteHosts.AsteraSplit 가 켜져 있으면 새 주소로 보냄 (DNS·터널 준비가 끝난 뒤 켬)
+app.Use(async (ctx, next) =>
+{
+    var p = ctx.Request.Path.Value ?? "/";
+    string qs = ctx.Request.QueryString.Value ?? "";
+    if (SiteHosts.IsAstera(ctx.Request.Host.Host))
+    {
+        if (p == "/") ctx.Request.Path = "/pokemon";
+        else if (!SiteHosts.AsteraPathAllowed(p)) { ctx.Response.Redirect("https://" + SiteHosts.Main + p + qs, false); return; }
+    }
+    else if (SiteHosts.AsteraSplit && (p.Equals("/pokemon", StringComparison.OrdinalIgnoreCase) || p.Equals("/pokeindex", StringComparison.OrdinalIgnoreCase)))
+    {
+        string to = p.Equals("/pokemon", StringComparison.OrdinalIgnoreCase) ? "/" : "/pokeindex";
+        ctx.Response.Redirect("https://" + SiteHosts.Astera + to + qs, false); return;
+    }
+    await next();
+});
+
 // /pokemon/_v{버전}/... 요청을 실제 파일 경로 /pokemon/... 로 바꿔서 정적 파일로 서빙
 app.Use(async (ctx, next) =>
 {
@@ -470,7 +495,7 @@ app.Use(async (ctx, next) =>
         // 포켓몬 게임용 픽셀 폰트(둥근모꼴)가 jsdelivr에서 오므로 허용
         "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
         "img-src 'self' data: https:; " +
-        "connect-src 'self' wss://domang.org wss://www.domang.org https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
+        "connect-src 'self' wss://domang.org wss://www.domang.org wss://astera.domang.org https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
         // 광고는 iframe으로 들어옴
         "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google; " +
         "frame-ancestors 'self'";
@@ -594,7 +619,7 @@ app.MapPost("/api/astera/login", async (HttpContext ctx, MemberDao dao, DbServic
 app.MapPost("/api/astera/logout", (HttpContext ctx) =>
 {
     ctx.Session.Clear();
-    ctx.Response.Cookies.Delete("UserID");
+    AutoLogin.Clear(ctx);
     return Results.Ok(new { ok = true });
 });
 
@@ -1692,17 +1717,26 @@ app.MapGet("/health", (HttpContext ctx, DbService db) =>
 // 주소는 모두 301 이동이 없는 '대표 주소'만 (옛 /Community 같은 주소를 넣으면 구글이 대체 페이지로 처리)
 app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
 {
-    const string site = "https://domang.org";
     var sb = new System.Text.StringBuilder();
     sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
     sb.AppendLine("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+    // 게임 주소(astera.domang.org)의 사이트맵은 게임 첫 화면과 소개 페이지만
+    if (SiteHosts.IsAstera(ctx.Request.Host.Host))
+    {
+        sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/</loc></url>");
+        sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/pokeindex</loc></url>");
+        sb.AppendLine("</urlset>");
+        return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
+    }
+    const string site = "https://domang.org";
     void Url(string path, string? lastmod = null) =>
         sb.AppendLine($"  <url><loc>{site}{path}</loc>{(lastmod != null ? $"<lastmod>{lastmod}</lastmod>" : "")}</url>");
 
     // 고정 페이지: 메인 포트폴리오 → 프로젝트 소개 → 서비스
-    foreach (var path in new[] { "/", "/metaindex", "/pokeindex", "/driveindex", "/statusindex", "/xrayindex", "/ottindex",
+    //   포켓몬 팬게임(/pokemon·/pokeindex)은 게임 주소(astera.domang.org) 사이트맵으로 옮김
+    foreach (var path in new[] { "/", "/metaindex", "/driveindex", "/statusindex", "/xrayindex", "/ottindex",
                                  "/metasearch", "/metasearch/community", "/metasearch/report", "/metasearch/eval",
-                                 "/pokemon", "/status", "/xray", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
+                                 "/status", "/xray", "/about", "/contact", "/Privacy" })   // /drive·/signin 은 로그인 입구라 noindex → 사이트맵에서 뺌
         Url(path);
 
     // 개발 노트 목록 + 글 (글마다 작성일)

@@ -25,8 +25,17 @@ public static class AutoLogin
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Lax,
-            IsEssential = true
+            IsEssential = true,
+            Domain = SiteHosts.CookieDomainFor(ctx)   // 게임 주소(astera.domang.org)에서도 같은 로그인
         });
+    }
+
+    /// <summary>로그인 유지 쿠키 삭제: 하위 도메인 공유 쿠키와 예전 방식(domang.org 전용) 쿠키를 둘 다 지움</summary>
+    public static void Clear(HttpContext ctx)
+    {
+        ctx.Response.Cookies.Delete("UserID");
+        var d = SiteHosts.CookieDomainFor(ctx);
+        if (d != null) ctx.Response.Cookies.Delete("UserID", new CookieOptions { Domain = d, Secure = true, SameSite = SameSiteMode.Lax });
     }
 
     /// <summary>
@@ -48,7 +57,7 @@ public static class AutoLogin
                 "SELECT userid FROM members WHERE LOWER(userid)=@cookieUid AND (TRIM(status)='true' OR TRIM(status)='1')",
                 new { cookieUid });
         }
-        if (exists == null) { ctx.Response.Cookies.Delete("UserID"); return null; }
+        if (exists == null) { Clear(ctx); return null; }
         ctx.Session.SetString("UserID", cookieUid);
         ctx.Session.SetString("UserName", dao.GetNickname(cookieUid));
         Issue(ctx, cookieUid);
