@@ -1,0 +1,21 @@
+@*
+    후원 버튼 (카카오페이 송금코드). appsettings 의 Donate:KakaoPay 에 링크를 넣으면 보이고, 비어 있으면 아무것도 안 그림
+    - 링크가 만료되거나 바뀌면 설정 값 하나만 고치면 됨
+    - 카카오페이 주소(https://qr.kakaopay.com/...)만 받음: 설정이 잘못돼도 엉뚱한 곳으로 보내지 않게
+    - 색은 그 페이지의 --ink / --rule 토큰을 씀 (없으면 기본값)
+*@
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@{
+    var url = (Config["Donate:KakaoPay"] ?? "").Trim();
+    bool ok = url.StartsWith("https://qr.kakaopay.com/", StringComparison.OrdinalIgnoreCase) && url.Length < 200;
+}
+@if (ok)
+{
+    <a class="donate" href="@url" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>
+    <style>
+        .donate { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rule, #ddd); border-radius: 999px;
+                  color: var(--ink, inherit); text-decoration: none !important; font-weight: 600; }
+        .donate small { font-weight: 400; opacity: .7; }
+        .donate:hover, .donate:focus-visible { border-color: var(--ink, currentColor); }
+    </style>
+}

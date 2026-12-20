@@ -2,6 +2,12 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.15.0 — 2026-12-21
+
+- 후원 버튼 부품 `Pages/Shared/_Donate.cshtml`: 설정 `Donate:KakaoPay` 에 카카오페이 송금코드(`https://qr.kakaopay.com/...`)가 있을 때만 보임. 메인 페이지 바닥글에 넣음
+- 아스테라 주소 이전 켬 (`SiteHosts.AsteraSplit = true`): `domang.org/pokemon`·`/pokeindex` 는 `astera.domang.org` 로 넘김
+- 비회원 저장 옮기기: `/pokemon/game/migrate.html` 만 `astera.domang.org` 안의 숨은 프레임으로 열 수 있게 CSP `frame-ancestors` 로 허용 (그 밖의 페이지는 그대로 프레임 금지). 게임 주소 CSP `frame-src` 에 `https://domang.org` 추가
+
 ## 2.14.0 — 2026-12-20
 
 - 카카오 애드핏 지원: `AdFit:UnitSide`·`UnitInlinePc`·`UnitInlineMobile` 에 `DAN-` 광고 단위가 있으면 애드핏을 먼저 쓰고, 없으면 애드센스. CSP 에 애드핏 주소 추가

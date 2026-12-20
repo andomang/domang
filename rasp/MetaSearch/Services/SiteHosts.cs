@@ -15,7 +15,7 @@ public static class SiteHosts
     /// true 면 domang.org/pokemon · /pokeindex 를 게임 주소로 보냄.
     /// 게임 주소의 DNS·터널이 준비된 것을 확인한 뒤에 켠다 (먼저 켜면 게임에 들어갈 수 없음).
     /// </summary>
-    public const bool AsteraSplit = false;
+    public const bool AsteraSplit = true;
 
     public static bool IsAstera(string host) => host.Equals(Astera, StringComparison.OrdinalIgnoreCase);
 

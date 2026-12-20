@@ -51,6 +51,9 @@ Input.beginFrame = function () {
   if (this.pressed.speed) { const l = [1, 2, 4, 8]; setSpeed(l[(l.indexOf(Game.speed) + 1) % l.length]); toast('게임 속도 ' + Game.speed + '배'); }
 };
 function keyLabel(code) { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Arrow', '방향').replace('Left', '←').replace('Right', '→').replace('Up', '↑').replace('Down', '↓').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Space', 'Space'); }
+// 후원 링크 (비우면 버튼이 안 보임)
+const DONATE_URL = 'https://qr.kakaopay.com/FKYfdLc2Z';
+
 function toast(msg) {
   const t = document.getElementById('toast'); if (!t) return;
   t.textContent = msg; t.style.opacity = 1; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.opacity = 0, 1600);
@@ -88,6 +91,8 @@ const Panel = {
     h.push('<a class="home" href="' + (location.hostname.endsWith('domang.org') ? 'https://domang.org/' : '/') + '">← domang.org 홈</a>');   // 게임 주소(astera.domang.org)에서는 / 가 게임이라 본 사이트 주소로
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
+    // 후원(카카오페이 송금코드): 건의하기 바로 아래. 링크가 바뀌면 DONATE_URL 만 고치면 됨 (사이트 쪽은 appsettings Donate:KakaoPay)
+    if (DONATE_URL) h.push('<a class="wide donate" href="' + DONATE_URL + '" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>');
     // 시즌 고르기: 기본은 시즌 2(테스트 버전), 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)
     h.push(Season.is2()
       ? '<div class="muted">지금: 시즌 2 「두 개의 시간」 <span class="badge">테스트 버전</span></div><button id="p-season" class="wide">옛날 게임(시즌 1) 하기</button>'

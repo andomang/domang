@@ -251,23 +251,4 @@ sideQuests = function () {
 // eslint-disable-next-line no-global-assign
 activities = function () { return Season.is2() ? [] : _s2Act(); };
 
-// ------------------------------------------------------------
-// 지도·공중날기: 시즌 2는 아스테라 전체 지도 그림을 보여 주고, 공중날기는 다음 업데이트까지 막음
-// ------------------------------------------------------------
-class S2RegionMap extends Win {
-  constructor() { super(); this.img = new Image(); this.img.src = 'game/s2/region.png'; }
-  update() { if (Input.trig('A') || Input.trig('B')) { SE.cancel(); this.close(); } }
-  draw(ctx) {
-    ctx.fillStyle = '#1d5a80'; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    // 1400x1000 그림을 화면 너비에 맞춰 줄임 (512x366)
-    if (this.img.complete && this.img.naturalWidth) ctx.drawImage(this.img, 0, 9, SCREEN_W, Math.round(SCREEN_W * 1000 / 1400));
-    const here = Game.world && Game.world.def && Game.world.def.name;
-    if (here) text(ctx, '현재 위치: ' + here, 8, SCREEN_H - 22, { size: 16, ...WHITE_TEXT });
-  }
-}
-const _s2SmRun = StartMenu.prototype.run;
-StartMenu.prototype.run = async function (k) {
-  if (Season.is2() && k === 'map') { await Game.open(new S2RegionMap()); return; }
-  if (Season.is2() && k === 'fly') { await say('시즌 2의 공중날기는 다음 업데이트에서 열립니다!'); return; }
-  return _s2SmRun.call(this, k);
-};
+// 지도·공중날기는 s2/story_rest.js (화면에 직접 그리는 지역 지도)

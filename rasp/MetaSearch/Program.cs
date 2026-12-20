@@ -504,8 +504,14 @@ app.Use(async (ctx, next) =>
         "img-src 'self' data: https:; " +
         "connect-src 'self' wss://domang.org wss://www.domang.org wss://astera.domang.org https://*.daum.net https://*.kakao.com https://*.daumcdn.net https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
         // 광고는 iframe으로 들어옴
-        "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.daum.net https://*.kakao.com https://*.daumcdn.net; " +
+        "frame-src 'self' https://domang.org https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.daum.net https://*.kakao.com https://*.daumcdn.net; " +
         "frame-ancestors 'self'";
+    // 비회원 저장 옮기기 페이지(pokemon/game/migrate.html)는 새 게임 주소가 보이지 않는 틀로 열어야 해서, 그 주소에만 허용
+    if (ctx.Request.Path.Equals("/pokemon/game/migrate.html", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Headers.Remove("X-Frame-Options");
+        ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors https://" + SiteHosts.Astera;
+    }
 
     // ── HTML 페이지 캐시 방지 (로그아웃 후 뒤로가기 시 로그인 상태 잔존 방지) ──
     if (!ctx.Request.Path.StartsWithSegments("/lib") &&
