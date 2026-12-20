@@ -1199,6 +1199,9 @@ class TrainerCard extends Win {
     text(ctx, '모험 시작', 34, 256, { size: 22, ...c }); text(ctx, Player.started || '-', 302, 256, { size: 22, align: 'right', ...c });
     const tr = 'Graphics/Trainers/' + (Player.gender === 'F' ? 'POKEMONTRAINER_May' : 'POKEMONTRAINER_Brendan') + '.png';
     const im = img(tr); if (im) ctx.drawImage(im, 0, 0, im.height, im.height, 336, 100, 128, 128);
+    // 칭호 (시즌 1 보상 등, s2/s1reward.js): 트레이너 그림 아래에 금색으로
+    const tn = typeof TITLE_NAMES !== 'undefined' ? TITLE_NAMES[Online.topTitle()] : '';
+    if (tn) text(ctx, tn, 400, 240, { size: 16, align: 'center', color: '#f8d030', shadow: '#303030' });
     Player.badges.forEach((b, i) => drawImg(ctx, 'Graphics/UI/Trainer Card/icon_badges.png', i * 32, 0, 32, 32, 72 + i * 48, 310, 32, 32));
   }
 }

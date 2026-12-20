@@ -446,6 +446,7 @@ class Battle {
       Audio2.stopBGM();
       Audio2.playME('Battle capture success');
       await this.say('신난다! ' + J.eulreul(target.name) + ' 붙잡았다!');
+    if (Flags.has('s1ball')) await this.say('시즌 1 개척자 볼 장식이 반짝 빛났다!');   // 시즌 1 기념 보상 (s2/s1reward.js)
       this.ball = null;
       target.revertForm(); target.ball = item; target.ot = Player.name; target.metMap = Game.world ? Game.world.def.name : '';
       target.metLevel = target.level;
@@ -703,6 +704,7 @@ class Battle {
     Audio2.se('Battle ball shake'); await frames(30); Audio2.se('Battle catch click');
     this.ball = null; Audio2.stopBGM(); Audio2.playME('Battle capture success');
     await this.say('신난다! ' + J.eulreul(target.name) + ' 붙잡았다!');
+    if (Flags.has('s1ball')) await this.say('시즌 1 개척자 볼 장식이 반짝 빛났다!');   // 시즌 1 기념 보상 (s2/s1reward.js)
     target.ball = ball; target.ot = Player.name; target.metMap = Game.world ? Game.world.def.name : ''; target.metLevel = target.level;
     Player.caught[baseOf(target.species)] = true; Player.seen[baseOf(target.species)] = true;
     if (Player.party.length < 6) Player.party.push(target); else { const bi = Storage.deposit(target); await this.say(J.eunneun(target.name) + ' 박스 ' + (bi + 1) + '(으)로 전송되었다!'); }

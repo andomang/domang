@@ -25,7 +25,8 @@ const Flags = {
 
 // ---------------- 저장 ----------------
 const SaveSys = {
-  get KEY() { return 'astera_save_v1' + (window.Account && Account.user ? '_' + Account.user : ''); },
+  // 시즌마다 다른 키 (시즌 2는 astera_save_s2…, 시즌 1 기록은 건드리지 않음) — s2/season.js
+  get KEY() { return Season.saveKey(window.Account && Account.user ? Account.user : ''); },
   exists() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
   save() {
     const w = Game.world;

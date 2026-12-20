@@ -29,6 +29,9 @@ class Ghost extends Char {
     const im = img(this.spritePath); if (!im) return;
     const sx = Math.round(this.x * TILE + this.px - camX + 16), sy = Math.round(this.y * TILE + this.py - camY + 32 - im.height / 4 - 12);
     text(ctx, this.nick, sx, sy, { size: 14, align: 'center', color: '#f8f8f8', shadow: '#303030' });
+    // 칭호(시즌 1 보상 등)가 있으면 이름 위에 금색으로 (s2/s1reward.js 의 TITLE_NAMES)
+    const tn = this.ti && typeof TITLE_NAMES !== 'undefined' ? TITLE_NAMES[this.ti] : '';
+    if (tn) text(ctx, tn, sx, sy - 16, { size: 12, align: 'center', color: '#f8d030', shadow: '#303030' });
   }
 }
 
@@ -90,8 +93,8 @@ const Online = {
     const sprite = p.g === 'F' ? 'girl_run' : 'boy_run';
     let g = this.ghosts.get(p.id);
     // id: 대전 신청할 때 서버에 보내는 접속 번호 (예전엔 빠져 있어서 신청이 서버에서 무시되고 30초 동안 멈춘 듯 보였음)
-    if (!g) { this.ghosts.set(p.id, new Ghost({ id: p.id, x: p.x, y: p.y, dir: p.d, sprite, nick: p.n })); return; }
-    g.sprite = sprite; g.nick = p.n; g.face = p.d;
+    if (!g) { this.ghosts.set(p.id, new Ghost({ id: p.id, x: p.x, y: p.y, dir: p.d, sprite, nick: p.n, ti: p.ti })); return; }
+    g.sprite = sprite; g.nick = p.n; g.ti = p.ti; g.face = p.d;
     const spd = [2, 4, 8].includes(p.s) ? p.s : 2;   // 칸 크기(32)의 약수여야 오프셋이 정확히 0에서 멈춤
     const [lx, ly] = g.path.length ? g.path[g.path.length - 1] : [g.x, g.y];
     if (Math.abs(p.x - lx) + Math.abs(p.y - ly) > 6 || g.path.length > 8) {
@@ -110,10 +113,13 @@ const Online = {
     if (m !== this.lastRoom) { this.lastRoom = m; this.ghosts.clear(); }   // 맵을 옮기면 예전 맵 사람은 바로 지움 (새 맵 목록은 서버가 보내 줌)
     // n = 게임 속 트레이너 이름 (머리 위에 보일 이름. 없으면 서버가 회원 닉네임을 씀)
     // s = 걷는 속도 (받는 쪽이 같은 속도로 걸음)
-    const msg = JSON.stringify(m && p ? { m, x: p.x, y: p.y, d: p.dir, s: p.speed || 2, g: Player.gender === 'F' ? 'F' : 'M', n: Player.name || '' } : { m: '' });
+    const msg = JSON.stringify(m && p ? { m, x: p.x, y: p.y, d: p.dir, s: p.speed || 2, g: Player.gender === 'F' ? 'F' : 'M', n: Player.name || '', ti: Online.topTitle() } : { m: '' });
     if (msg === this.last) return;
     this.last = msg; this.ws.send(msg);
   },
+
+  // 보여 줄 칭호 하나: 가장 높은 것 (챔피언 > 개척자). 서버도 이 두 개만 받아 줌
+  topTitle() { const t = Player.titles || []; return t.includes('s1c') ? 's1c' : t.includes('s1p') ? 's1p' : ''; },
 
   // World.draw 가 캐릭터 목록에 넣어 그림 (같은 맵일 때만 받으므로 그대로 다 그림)
   list(w) {

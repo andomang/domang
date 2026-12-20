@@ -4,16 +4,21 @@
    * 제외 경로(AdSense:Exclude)에서는 출력하지 않음:
      포켓몬 팬게임(저작권 정책), 로그인/가입/관리자/설정/드라이브(광고 정책상 콘텐츠 없는 화면)
    * 사이트 소유 확인용 meta 태그도 함께 넣음 (애드센스 "사이트 확인" 단계)
+   * 카카오 애드핏 단위 ID 가 있으면 광고 칸(_AdUnit)은 애드핏으로 채움 (애드센스 스크립트는 심사용으로 그대로 둠)
    ============================================================ *@
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @{
     string adClient = Config["AdSense:Client"] ?? "";
     string adPath = (Context.Request.Path.Value ?? "/").ToLowerInvariant();
     var adExclude = Config.GetSection("AdSense:Exclude").Get<string[]>() ?? Array.Empty<string>();
-    bool adOn = adClient.StartsWith("ca-pub-") && !adExclude.Any(e => adPath == e || adPath.StartsWith(e.TrimEnd('/') + "/"));
+    // 카카오 애드핏: 광고 단위 ID(AdFit:UnitSide / AdFit:UnitInlinePc / AdFit:UnitInlineMobile) 중 하나라도 있으면 사용
+    bool adfit = new[] { "UnitSide", "UnitInlinePc", "UnitInlineMobile" }.Any(k => (Config["AdFit:" + k] ?? "").StartsWith("DAN-"));
+    bool adsense = adClient.StartsWith("ca-pub-");
+    bool adOn = (adsense || adfit) && !adExclude.Any(e => adPath == e || adPath.StartsWith(e.TrimEnd('/') + "/"));
+    Context.Items["AdFit"] = adfit;
     Context.Items["AdOn"] = adOn;   // 같은 요청의 광고 칸(_AdUnit)이 참고
 }
-@if (adOn)
+@if (adOn && adsense)
 {
     <meta name="google-adsense-account" content="@adClient" />
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=@adClient" crossorigin="anonymous"></script>

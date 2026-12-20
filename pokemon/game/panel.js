@@ -88,6 +88,10 @@ const Panel = {
     h.push('<a class="home" href="' + (location.hostname.endsWith('domang.org') ? 'https://domang.org/' : '/') + '">← domang.org 홈</a>');   // 게임 주소(astera.domang.org)에서는 / 가 게임이라 본 사이트 주소로
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
+    // 시즌 고르기: 기본은 시즌 2(테스트 버전), 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)
+    h.push(Season.is2()
+      ? '<div class="muted">지금: 시즌 2 「두 개의 시간」 <span class="badge">테스트 버전</span></div><button id="p-season" class="wide">옛날 게임(시즌 1) 하기</button>'
+      : '<div class="muted">지금: 시즌 1 (옛날 게임)</div><button id="p-season" class="wide gold">시즌 2 테스트 버전으로 돌아가기</button>');
     h.push('<h2>개인 설정</h2>');
     // 계정
     if (Account.user) {
@@ -145,6 +149,7 @@ const Panel = {
     on('p-logout', 'click', () => { Account.logout(); toast('로그아웃했습니다'); this.render(); });
     on('p-admin', 'click', () => Admin.open());
     on('p-bug', 'click', () => BugReport.open());
+    on('p-season', 'click', () => Season.switchTo(Season.is2() ? 1 : 2));
     on('p-close', 'click', () => document.body.classList.remove('show-side'));
     this.el.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
     this.el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => { this.capturing = b.dataset.key; this.render(); b.blur(); document.activeElement && document.activeElement.blur(); }));

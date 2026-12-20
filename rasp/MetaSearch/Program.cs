@@ -213,6 +213,11 @@ _ = Task.Run(async () =>
                     updated_at TIMESTAMP   NOT NULL DEFAULT NOW(),
                     PRIMARY KEY (userid, kind)
                 )");
+            // 시즌 1 기념 보상 기준: 시즌 2 를 연 날(이 표가 처음 생길 때)의 시즌 1 저장을 그대로 떠 둠.
+            //   그 뒤에 시즌 1을 새로 시작하거나 배지를 더 모아도 보상은 이 기록으로만 정함 (새 플레이어는 보상 없음)
+            Dapper.SqlMapper.Execute(conn, @"
+                CREATE TABLE IF NOT EXISTS astera_s1_snapshot AS
+                    SELECT userid, data, NOW() AS taken_at FROM astera_data WHERE kind = 'save'");
             // 이상한 소포: 관리자가 만든 소포(포켓몬/도구)를 포켓몬센터 배달원에게서 받음. 계정당 1번
             Dapper.SqlMapper.Execute(conn, @"
                 CREATE TABLE IF NOT EXISTS astera_parcels (
@@ -490,14 +495,16 @@ app.Use(async (ctx, next) =>
         "default-src 'self'; " +
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com " +
         // 구글 애드센스 (광고 스크립트·광고 서버)
-        "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://adservice.google.com https://*.google.com https://*.gstatic.com https://*.adtrafficquality.google; " +
+        "https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://adservice.google.com https://*.google.com https://*.gstatic.com https://*.adtrafficquality.google " +
+        // 카카오 애드핏 (광고 스크립트)
+        "https://t1.daumcdn.net https://*.daumcdn.net https://*.daum.net https://*.kakao.com; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
         // 포켓몬 게임용 픽셀 폰트(둥근모꼴)가 jsdelivr에서 오므로 허용
         "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
         "img-src 'self' data: https:; " +
-        "connect-src 'self' wss://domang.org wss://www.domang.org wss://astera.domang.org https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
+        "connect-src 'self' wss://domang.org wss://www.domang.org wss://astera.domang.org https://*.daum.net https://*.kakao.com https://*.daumcdn.net https://cdn.tailwindcss.com https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.gstatic.com https://*.adtrafficquality.google; " +
         // 광고는 iframe으로 들어옴
-        "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google; " +
+        "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.daum.net https://*.kakao.com https://*.daumcdn.net; " +
         "frame-ancestors 'self'";
 
     // ── HTML 페이지 캐시 방지 (로그아웃 후 뒤로가기 시 로그인 상태 잔존 방지) ──
@@ -624,7 +631,8 @@ app.MapPost("/api/astera/logout", (HttpContext ctx) =>
 });
 
 // 회원 데이터 종류 (이 외의 값은 거절)
-var asteraKinds = new HashSet<string> { "save", "cfg", "opts" };
+// s2save: 시즌 2 게임 기록 (시즌 1 save 와 따로 저장)
+var asteraKinds = new HashSet<string> { "save", "s2save", "cfg", "opts" };
 
 // 불러오기
 app.MapGet("/api/astera/data/{kind}", (string kind, HttpContext ctx, DbService db) =>
@@ -670,6 +678,55 @@ app.MapPost("/api/astera/data/{kind}", async (string kind, HttpContext ctx, DbSe
         ON CONFLICT (userid, kind) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()",
         new { uid, kind, body });
     return Results.Ok(new { saved = true });
+});
+
+// ── 시즌 1 기념 보상 (시즌 2): 계정당 1번 ──
+// 보상 구간(칭호·볼 장식·레이드 확정권)은 클라이언트 값을 믿지 않고, 시즌 2 를 연 날 떠 둔 시즌 1 기록(astera_s1_snapshot)으로 다시 계산.
+// 그날 시즌 1 기록이 없던 회원(새 플레이어)은 404 → 보상 없음
+// 받은 기록은 kind 's1reward' 한 줄 — INSERT ... ON CONFLICT DO NOTHING 으로 동시에 두 번 눌러도 한 번만 성공
+// 시즌 2 를 연 날 떠 둔 내 시즌 1 기록 (기념 포켓몬 고르기 화면용). 없으면 404 = 그 뒤에 시작한 새 플레이어
+app.MapGet("/api/astera/s1snapshot", (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    using var conn = db.OpenConnection();
+    var s1 = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn, "SELECT data::text FROM astera_s1_snapshot WHERE userid = @uid", new { uid });
+    return s1 == null ? Results.NotFound() : Results.Content(s1, "application/json");
+});
+
+app.MapPost("/api/astera/s1reward", async (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (IsRateLimited("astera-s1reward:" + uid, 10, 60)) return Results.StatusCode(429);
+    string species = "";
+    try
+    {
+        using var body = await System.Text.Json.JsonDocument.ParseAsync(ctx.Request.Body);
+        if (body.RootElement.TryGetProperty("species", out var sp) && sp.ValueKind == System.Text.Json.JsonValueKind.String) species = sp.GetString() ?? "";
+    }
+    catch (System.Text.Json.JsonException) { return Results.BadRequest(); }
+    if (species.Length > 40) return Results.BadRequest();
+
+    using var conn = db.OpenConnection();
+    var s1 = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn, "SELECT data::text FROM astera_s1_snapshot WHERE userid = @uid", new { uid });
+    if (s1 == null) return Results.NotFound();
+    int badges = 0; bool champion = false;
+    try
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(s1);
+        if (doc.RootElement.TryGetProperty("badges", out var b) && b.ValueKind == System.Text.Json.JsonValueKind.Array) badges = b.GetArrayLength();
+        if (doc.RootElement.TryGetProperty("flags", out var f) && f.ValueKind == System.Text.Json.JsonValueKind.Object && f.TryGetProperty("champion", out var c))
+            champion = c.ValueKind == System.Text.Json.JsonValueKind.True;
+    }
+    catch (System.Text.Json.JsonException) { return Results.NotFound(); }
+    bool champ = badges >= 8 || champion;
+    var tier = new { titles = champ ? new[] { "s1p", "s1c" } : new[] { "s1p" }, ball = badges >= 4, raid = champ };
+    string rec = System.Text.Json.JsonSerializer.Serialize(new { ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), species, tier });
+    int n = Dapper.SqlMapper.Execute(conn, @"INSERT INTO astera_data (userid, kind, data, updated_at) VALUES (@uid, 's1reward', CAST(@rec AS JSONB), NOW())
+        ON CONFLICT (userid, kind) DO NOTHING", new { uid, rec });
+    if (n == 0) return Results.Conflict();
+    return Results.Ok(tier);
 });
 
 // ── 관리자 선물: 다른 회원에게 포켓몬/도구 보내기 ──

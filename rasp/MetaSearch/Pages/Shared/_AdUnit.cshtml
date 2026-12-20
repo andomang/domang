@@ -14,7 +14,27 @@
     string kind = Model ?? "inline";
     string slot = kind == "side" ? (Config["AdSense:SlotSide"] ?? "") : (Config["AdSense:SlotInline"] ?? "");
 }
-@if (adOn && slot.Length > 0)
+@{
+    // 애드핏 단위 ID (있으면 애드센스보다 먼저 씀)
+    bool useFit = Context.Items["AdFit"] is bool f && f;
+    string fitSide = Config["AdFit:UnitSide"] ?? "", fitPc = Config["AdFit:UnitInlinePc"] ?? "", fitMo = Config["AdFit:UnitInlineMobile"] ?? "";
+}
+@if (adOn && useFit && (kind == "side" ? fitSide.StartsWith("DAN-") : (fitPc.StartsWith("DAN-") || fitMo.StartsWith("DAN-"))))
+{
+    if (kind == "side")
+    {
+        <ins class="kakao_ad_area" style="display:none;" data-ad-unit="@fitSide" data-ad-width="160" data-ad-height="600"></ins>
+    }
+    else
+    {
+        @* 가로형: 넓은 화면 728x90, 좁은 화면 320x100 (둘 중 있는 것만) *@
+        if (fitPc.StartsWith("DAN-")) { <div class="adfit-pc"><ins class="kakao_ad_area" style="display:none;" data-ad-unit="@fitPc" data-ad-width="728" data-ad-height="90"></ins></div> }
+        if (fitMo.StartsWith("DAN-")) { <div class="adfit-mo"><ins class="kakao_ad_area" style="display:none;" data-ad-unit="@fitMo" data-ad-width="320" data-ad-height="100"></ins></div> }
+        <style>.adfit-pc{display:block;text-align:center}.adfit-mo{display:none;text-align:center}@@media (max-width:760px){.adfit-pc{display:none}.adfit-mo{display:block}}</style>
+    }
+    <script async src="https://t1.daumcdn.net/kas/static/ba.min.js"></script>
+}
+else if (adOn && slot.Length > 0)
 {
     if (kind == "side")
     {

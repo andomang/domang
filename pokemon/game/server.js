@@ -16,6 +16,8 @@ const Server = {
     cfg: () => Settings.key(),
     opts: () => 'astera_opts'
   },
+  // 서버 데이터 종류 이름: 시즌 2 저장은 's2save' (시즌 1 'save' 를 덮어쓰지 않게)
+  kindFor(kind) { return Season.serverKind(kind); },
   timers: {},
   pending: {},
   // 첫 로그인 확인 + 서버 기록 받기가 끝나면 풀리는 Promise
@@ -45,7 +47,7 @@ const Server = {
     if (!Account.user) return;
     for (const kind of Object.keys(this.keys)) {
       try {
-        const r = await this.api('/api/astera/data/' + kind);
+        const r = await this.api('/api/astera/data/' + this.kindFor(kind));
         if (!r.ok) continue;
         const server = await r.json();
         const key = this.keys[kind]();
@@ -78,7 +80,7 @@ const Server = {
     const raw = localStorage.getItem(this.keys[kind]());
     if (!raw) return;
     try {
-      const r = await this.api('/api/astera/data/' + kind, {
+      const r = await this.api('/api/astera/data/' + this.kindFor(kind), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw
       });
       if (r.ok) { this.pending[kind] = false; return; }
@@ -175,7 +177,7 @@ if (Server.enabled) {
     for (const kind of Object.keys(Server.pending)) {
       if (!Server.pending[kind]) continue;
       const raw = localStorage.getItem(Server.keys[kind]());
-      if (raw) navigator.sendBeacon('/api/astera/data/' + kind, new Blob([raw], { type: 'application/json' }));
+      if (raw) navigator.sendBeacon('/api/astera/data/' + Server.kindFor(kind), new Blob([raw], { type: 'application/json' }));
     }
   });
 
@@ -255,7 +257,7 @@ if (Server.enabled) {
       // 아직 못 올린 이 브라우저 기록은 버림 (수정본을 덮어쓰지 않게)
       Object.keys(this.timers).forEach(k => clearTimeout(this.timers[k]));
       this.pending = {};
-      const s = await this.api('/api/astera/data/save');
+      const s = await this.api('/api/astera/data/' + this.kindFor('save'));
       if (s.ok) localStorage.setItem(this.keys.save(), await s.text());
       toast('관리자가 기록을 수정했습니다. 수정된 기록으로 다시 불러옵니다.');
       setTimeout(() => location.reload(), 1500);
