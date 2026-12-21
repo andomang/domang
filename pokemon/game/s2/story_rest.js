@@ -626,8 +626,9 @@ const S2_TOWNS = ['S2_DAWN', 'S2_EUM', 'S2_MUL', 'S2_HWA', 'S2_BYE', 'S2_BAR', '
 //   그림은 240x136 픽셀로 그린 뒤 2배로 키움 (원작처럼 또렷한 픽셀)
 const S2_MAP_X = 16, S2_MAP_Y = 34;
 const S2_NODES = {
-  S2_DAWN: [240, 236], S2_EUM: [240, 188], S2_MUL: [352, 196], S2_HWA: [376, 124], S2_BYE: [280, 108], S2_BAR: [312, 44],
-  S2_AST: [200, 36], S2_SEO: [80, 40], S2_MOR: [88, 116], S2_LAKE: [192, 124], S2_LEAGUE: [120, 196],
+  // 이웃한 마을끼리 x 나 y 를 맞춰서 길이 곧은 일자로 이어지게 함 (호수→리그 길만 한 번 꺾임)
+  S2_DAWN: [240, 236], S2_EUM: [240, 188], S2_MUL: [352, 188], S2_HWA: [352, 124], S2_BYE: [280, 124], S2_BAR: [280, 44],
+  S2_AST: [200, 44], S2_SEO: [80, 44], S2_MOR: [80, 116], S2_LAKE: [192, 116], S2_LEAGUE: [120, 212],
 };
 // 마을 한 줄 소개 (가 본 곳만 보여 줌)
 const S2_NODE_INFO = {
@@ -641,13 +642,13 @@ const S2_EDGES = { S2_R1: ['S2_DAWN', 'S2_EUM'], S2_R2: ['S2_EUM', 'S2_MUL', 0.3
   S2_MINE: ['S2_HWA', 'S2_HWA'], S2_R4: ['S2_HWA', 'S2_BYE'], S2_R5: ['S2_BYE', 'S2_BAR'], S2_R6: ['S2_BAR', 'S2_AST'], S2_AST_PAST: ['S2_AST', 'S2_AST'], S2_R7: ['S2_AST', 'S2_SEO'],
   S2_R8: ['S2_SEO', 'S2_MOR'], S2_GLACIER: ['S2_SEO', 'S2_MOR'], S2_R9: ['S2_MOR', 'S2_LAKE'], S2_ANCHOR: ['S2_LAKE', 'S2_LAKE'], S2_VICTORY: ['S2_LAKE', 'S2_LEAGUE'] };
 const S2_PATH = ['S2_DAWN', 'S2_EUM', 'S2_MUL', 'S2_HWA', 'S2_BYE', 'S2_BAR', 'S2_AST', 'S2_SEO', 'S2_MOR', 'S2_LAKE', 'S2_LEAGUE'];
-// 두 마을 사이 길: 원작 지도처럼 가로로 갔다가 세로로 꺾는 선. 꺾이는 점 = [b.x, a.y]
-function s2Bend(a, b) { return [b[0], a[1]]; }
+// 두 마을 사이 길: 세로로 갔다가 가로로 꺾는 선. 꺾이는 점 = [a.x, b.y] (x·y 가 같은 마을끼리는 그냥 일자)
+function s2Bend(a, b) { return [a[0], b[1]]; }
 // 길 위의 t(0~1) 지점 (꺾인 선 전체 길이 기준)
 function s2AlongPath(a, b, t) {
-  const c = s2Bend(a, b), l1 = Math.abs(c[0] - a[0]), l2 = Math.abs(b[1] - c[1]), d = (l1 + l2) * t;
-  if (d <= l1) return [a[0] + Math.sign(c[0] - a[0]) * d, a[1]];
-  return [c[0], c[1] + Math.sign(b[1] - c[1]) * (d - l1)];
+  const c = s2Bend(a, b), l1 = Math.abs(c[1] - a[1]), l2 = Math.abs(b[0] - c[0]), d = (l1 + l2) * t;
+  if (d <= l1) return [a[0], a[1] + Math.sign(c[1] - a[1]) * d];
+  return [c[0] + Math.sign(b[0] - c[0]) * (d - l1), c[1]];
 }
 // 지금 있는 곳 → 지도 그림 위 [x, y] (실내면 들어온 바깥 맵 기준)
 function s2Here() {
@@ -723,16 +724,16 @@ function s2MapArt() {
   scatter(N.S2_HWA[0] + 14, N.S2_HWA[1] - 10, 10, 8, 6, (x, y) => mount(x, y, false), 11);   // 광산
   scatter(N.S2_SEO[0] + 4, N.S2_SEO[1] + 22, 16, 6, 6, (x, y) => mount(x, y, true), 13);     // 빙하골
   scatter(N.S2_MOR[0] - 4, N.S2_MOR[1] + 14, 12, 6, 6, (x, y) => { px(x - 3, y, 7, 1, '#c09848'); px(x - 2, y - 1, 5, 1, '#f0d890'); }, 17);   // 모래 언덕
-  // 거울 호수 + 닻의 탑
-  const [lx, ly] = N.S2_LAKE;
-  for (let y = -10; y <= 10; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x / 14, y / 10); if (d <= 1) px(lx + x, ly + y, 1, 1, d > 0.82 ? '#3878b8' : (d > 0.7 && (x + y) % 3 === 0 ? '#80c8f0' : '#4898d8')); }
-  px(lx - 1, ly - 9, 3, 9, '#e8e0f8'); px(lx - 1, ly - 9, 1, 9, '#b8a8e0'); px(lx - 2, ly - 1, 5, 2, '#9080c0'); px(lx, ly - 11, 1, 2, '#f8d030');
-  // 길: 회색 테두리 → 흰 선 (원작 지도처럼 가로·세로로 꺾임)
+  // 길: 회색 테두리 → 흰 선 (호수보다 먼저 그려서 탑을 가리지 않음)
   const seg = (a, b, w, col) => { const x0 = Math.min(a[0], b[0]) / 2, y0 = Math.min(a[1], b[1]) / 2; px(x0 - w, y0 - w, Math.abs(a[0] - b[0]) / 2 + w * 2 + 1, Math.abs(a[1] - b[1]) / 2 + w * 2 + 1, col); };
   for (const [w, col] of [[1, '#68707c'], [0, '#f8f8f8']]) for (let i = 0; i < S2_PATH.length - 1; i++) {
     const a = S2_NODES[S2_PATH[i]], b = S2_NODES[S2_PATH[i + 1]], c2 = s2Bend(a, b);
     seg(a, c2, w, col); seg(c2, b, w, col);
   }
+  // 거울 호수 + 닻의 탑
+  const [lx, ly] = N.S2_LAKE;
+  for (let y = -10; y <= 10; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x / 14, y / 10); if (d <= 1) px(lx + x, ly + y, 1, 1, d > 0.82 ? '#3878b8' : (d > 0.7 && (x + y) % 3 === 0 ? '#80c8f0' : '#4898d8')); }
+  px(lx - 1, ly - 9, 3, 9, '#e8e0f8'); px(lx - 1, ly - 9, 1, 9, '#b8a8e0'); px(lx - 2, ly - 1, 5, 2, '#9080c0'); px(lx, ly - 11, 1, 2, '#f8d030');
   return c;
 }
 
