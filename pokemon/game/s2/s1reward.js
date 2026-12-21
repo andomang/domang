@@ -129,6 +129,6 @@ if (Season.is2()) setTimeout(() => {
   try {
     const ks = Object.keys(localStorage);
     if (ks.some(k => k.startsWith('astera_save_v1')) && !ks.some(k => k.startsWith('astera_save_s2')) && typeof toast === 'function')
-      toast('시즌 2 테스트 버전이 열렸어요. 시즌 1 진행은 설정 패널의 "옛날 게임(시즌 1) 하기"로 이어서 할 수 있어요');
+      toast('시즌 2 「두 개의 시간」이 열렸어요. 시즌 1 진행은 설정 패널의 "옛날 게임(시즌 1) 하기"로 이어서 할 수 있어요');
   } catch (e) { }
 }, 2500);

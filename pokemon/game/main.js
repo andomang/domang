@@ -1130,7 +1130,7 @@ class TitleScene {
     for (const p of this.parade) drawMonSprite(ctx, 'Front', p.sp, false, p.x, p.y + 60, 1.2, this.t);
     text(ctx, '포켓몬스터', 256, 40, { size: 30, align: 'center', color: '#f8d030', shadow: '#a05010' });
     text(ctx, '아스테라', 256, 76, { size: 56, align: 'center', color: '#ffffff', shadow: '#3050c0' });
-    text(ctx, '— 별빛 지방의 모험 —', 256, 140, { size: 20, align: 'center', color: '#c8d8ff', shadow: '#102050' });
+    text(ctx, Season.is2() ? '— 시즌 2 · 두 개의 시간 —' : '— 별빛 지방의 모험 —', 256, 140, { size: 20, align: 'center', color: '#c8d8ff', shadow: '#102050' });
     if (!this.menu && Math.floor(this.t / 30) % 2) text(ctx, 'Z 또는 Enter 키를 눌러 주세요', 256, 190, { size: 20, align: 'center', ...WHITE_TEXT });
   }
 }

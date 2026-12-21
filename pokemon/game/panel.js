@@ -107,10 +107,10 @@ const Panel = {
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
     // 후원(카카오페이 송금코드): 건의하기 바로 아래. 링크가 바뀌면 DONATE_URL 만 고치면 됨 (사이트 쪽은 appsettings Donate:KakaoPay)
     if (DONATE_URL) h.push('<a id="p-donate" class="wide donate" href="' + DONATE_URL + '" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>');
-    // 시즌 고르기: 기본은 시즌 2(테스트 버전), 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)
+    // 시즌 고르기: 기본은 시즌 2, 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)
     h.push(Season.is2()
-      ? '<div class="muted">지금: 시즌 2 「두 개의 시간」 <span class="badge">테스트 버전</span></div><button id="p-season" class="wide">옛날 게임(시즌 1) 하기</button>'
-      : '<div class="muted">지금: 시즌 1 (옛날 게임)</div><button id="p-season" class="wide gold">시즌 2 테스트 버전으로 돌아가기</button>');
+      ? '<div class="muted">지금: 시즌 2 「두 개의 시간」</div><button id="p-season" class="wide">옛날 게임(시즌 1) 하기</button>'
+      : '<div class="muted">지금: 시즌 1 (옛날 게임)</div><button id="p-season" class="wide gold">시즌 2로 돌아가기</button>');
     h.push('<h2>개인 설정</h2>');
     // 계정
     if (Account.user) {

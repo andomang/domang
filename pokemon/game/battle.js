@@ -94,7 +94,7 @@ class Battle {
     // 상대 포켓몬
     const fs = this.sprites.f;
     if (this.f && fs.visible) {
-      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y, 2 * fs.scale, t, { ground: !this.floats(this.f.mon), alpha: fs.alpha, flash: fs.flash, glow: fs.glow, bright: fs.bright, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, fs.scale > 1.2 ? 250 : 210) });
+      drawMonSprite(ctx, 'Front', this.f.mon.species, this.f.mon.shiny, 384 + fs.x, 182 + fs.y + (fs.scale > 1.2 ? 28 : 0), 2 * fs.scale, t, { ground: !this.floats(this.f.mon), alpha: fs.alpha, flash: fs.flash, glow: fs.glow, bright: fs.bright, sizeMul: this.sizeMul(this.f.mon, 'Front', 2 * fs.scale, 210) });   // 다이맥스: 키 210 까지, 발을 28 내려서(기준선 210) 머리가 화면 위로 안 잘리게
     }
     // 상대 트레이너
     if (this.trainerSlide.showF && this.trainer) {
