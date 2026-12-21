@@ -414,7 +414,8 @@ class Battle {
     const rate = this.o.legend ? Math.max(30, SPECIES[target.species].cr) : SPECIES[target.species].cr;
     let bm = BALL_MOD[item] || 1;
     const stBonus = (target.status === 'SLP' || target.status === 'FRZ') ? 2 : (target.status ? 1.5 : 1);
-    const a = Math.floor(((3 * target.maxhp - 2 * target.hp) * rate * bm) / (3 * target.maxhp) * stBonus);
+    // 포획 확률 2배 (회원 건의: 시즌 1부터 "너무 안 잡힌다" — 체력 가득·몬스터볼 기준 흔한 포켓몬 33%→67%, 진화형 6%→12%)
+    const a = Math.floor(((3 * target.maxhp - 2 * target.hp) * rate * bm * 2) / (3 * target.maxhp) * stBonus);
     let shakes = 0;
     if (bm >= 255 || a >= 255) shakes = 4;
     else {
