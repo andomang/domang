@@ -237,7 +237,8 @@ _ = Task.Run(async () =>
                     userid     VARCHAR(50)  NOT NULL,
                     claimed_at TIMESTAMP    NOT NULL DEFAULT NOW(),
                     PRIMARY KEY (parcel_id, userid)
-                )");
+                );
+                ALTER TABLE astera_parcels ADD COLUMN IF NOT EXISTS season SMALLINT NULL");   // 1·2 = 그 시즌 게임에서만, NULL = 어느 시즌이든 (예전 소포)
             // 버그 건의: 게임 화면의 '버그 건의'로 받음 (비회원도 가능). 관리자가 '확인'하면 바로 지움 → 쌓이지 않음
             Dapper.SqlMapper.Execute(conn, @"
                 CREATE TABLE IF NOT EXISTS astera_bugs (
@@ -536,6 +537,8 @@ app.UseAuthorization();
 
 // 아스테라 다른 트레이너 보기 (웹소켓 /ws/astera, 세션이 필요해서 UseSession 뒤) — AsteraOnline.cs
 app.MapAsteraOnline();
+// 아스테라 시즌 2 함께 레이드 (/api/astera/raid) — AsteraRaid.cs
+app.MapAsteraRaid();
 
 // 접속 IP 추적 미들웨어
 app.Use(async (ctx, next) =>
@@ -754,6 +757,7 @@ app.MapPost("/api/astera/admin/gift", async (HttpContext ctx, DbService db) =>
         return Results.BadRequest();
     string giftJson = gift.GetRawText();
     if (giftJson.Length > 64 * 1024) return Results.StatusCode(413);
+    string gk = AsteraGiftKind(body.TryGetProperty("season", out var gs) && gs.ValueKind == System.Text.Json.JsonValueKind.Number && gs.GetInt32() == 2 ? 2 : 1);
 
     using var conn = db.OpenConnection();
     // 받는 회원이 실제로 있는지 확인
@@ -764,11 +768,11 @@ app.MapPost("/api/astera/admin/gift", async (HttpContext ctx, DbService db) =>
     // 선물함 배열 끝에 추가 (없으면 새로 만듦)
     Dapper.SqlMapper.Execute(conn, @"
         INSERT INTO astera_data (userid, kind, data, updated_at)
-        VALUES (@to, 'gifts', jsonb_build_object('list', jsonb_build_array(CAST(@g AS JSONB))), NOW())
+        VALUES (@to, @gk, jsonb_build_object('list', jsonb_build_array(CAST(@g AS JSONB))), NOW())
         ON CONFLICT (userid, kind) DO UPDATE
         SET data = jsonb_set(astera_data.data, '{list}', COALESCE(astera_data.data->'list', '[]'::jsonb) || jsonb_build_array(CAST(@g AS JSONB))),
             updated_at = NOW()",
-        new { to = exists, g = giftJson });
+        new { to = exists, g = giftJson, gk });
     return Results.Json(new { ok = true, to = exists });
 });
 
@@ -796,8 +800,8 @@ app.MapGet("/api/astera/admin/players", (HttpContext ctx, DbService db) =>
                (a.data->'flags')::text AS flags
         FROM astera_data a
         LEFT JOIN members m ON LOWER(m.userid) = a.userid
-        WHERE a.kind = 'save'
-        ORDER BY a.updated_at DESC");
+        WHERE a.kind = @kind
+        ORDER BY a.updated_at DESC", new { kind = AsteraSaveKind(ctx) });
     var list = rows.Select(r => new
     {
         userId = (string)r.userid, nick = (string)r.nick, updatedAt = (long)r.updated_ms,
@@ -817,7 +821,7 @@ app.MapGet("/api/astera/admin/save/{target}", (string target, HttpContext ctx, D
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
     var data = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn,
-        "SELECT data::text FROM astera_data WHERE userid = @t AND kind = 'save'", new { t = target.ToLowerInvariant() });
+        "SELECT data::text FROM astera_data WHERE userid = @t AND kind = @kind", new { t = target.ToLowerInvariant(), kind = AsteraSaveKind(ctx) });
     return data == null ? Results.NotFound() : Results.Content(data, "application/json; charset=utf-8");
 });
 
@@ -845,13 +849,13 @@ app.MapPost("/api/astera/admin/save/{target}", async (string target, HttpContext
     string t = target.ToLowerInvariant();
     using var conn = db.OpenConnection();
     var exists = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn,
-        "SELECT userid FROM astera_data WHERE userid = @t AND kind = 'save'", new { t });
+        "SELECT userid FROM astera_data WHERE userid = @t AND kind = @kind", new { t, kind = AsteraSaveKind(ctx) });
     if (exists == null) return Results.NotFound();
     Dapper.SqlMapper.Execute(conn, @"
-        UPDATE astera_data SET data = CAST(@d AS JSONB), updated_at = NOW() WHERE userid = @t AND kind = 'save';
+        UPDATE astera_data SET data = CAST(@d AS JSONB), updated_at = NOW() WHERE userid = @t AND kind = @kind;
         INSERT INTO astera_data (userid, kind, data, updated_at) VALUES (@t, 'adminedit', jsonb_build_object('ts', @now), NOW())
         ON CONFLICT (userid, kind) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW();",
-        new { t, d = obj.ToJsonString(), now });
+        new { t, d = obj.ToJsonString(), now, kind = AsteraSaveKind(ctx) });
     Console.WriteLine($"[Pokemon] 관리자 {uid} 가 {t} 의 기록을 수정");
     return Results.Json(new { ok = true, savedAt = now });
 });
@@ -864,7 +868,14 @@ static string EpochMs(string col) => $"(EXTRACT(EPOCH FROM {col} AT TIME ZONE cu
 const string parcelAvailableSql = @"
     p.active AND (p.starts_at IS NULL OR p.starts_at <= (NOW() AT TIME ZONE 'UTC')) AND (p.ends_at IS NULL OR p.ends_at > (NOW() AT TIME ZONE 'UTC'))
     AND (p.targets IS NULL OR p.targets = '' OR @uid = ANY(string_to_array(REPLACE(LOWER(p.targets), ' ', ''), ',')))
+    AND (p.season IS NULL OR p.season = @season)
     AND NOT EXISTS (SELECT 1 FROM astera_parcel_claims c WHERE c.parcel_id = p.id AND c.userid = @uid)";
+
+// 게임·관리자 화면이 ?season=2 로 시즌 2를 고름 (없으면 시즌 1: 예전 게임·화면과 같게)
+static int AsteraSeason(HttpContext c) => c.Request.Query["season"] == "2" ? 2 : 1;
+static string AsteraSaveKind(HttpContext c) => AsteraSeason(c) == 2 ? "s2save" : "save";
+// 관리자 선물함도 시즌마다 따로 (시즌 1 게임이 시즌 2로 보낸 선물을 받아 가지 않게)
+static string AsteraGiftKind(int season) => season == 2 ? "s2gifts" : "gifts";
 
 // ads.txt (애드센스 필수): 설정의 게시자 ID(ca-pub-…)로 자동 생성. ID가 없으면 404
 app.MapGet("/ads.txt", (IConfiguration cfg) =>
@@ -886,9 +897,9 @@ app.MapGet("/api/astera/poll", (HttpContext ctx, DbService db) =>
     var r = Dapper.SqlMapper.QueryFirst(conn, @"
         SELECT
           (SELECT data->>'ts' FROM astera_data WHERE userid = @uid AND kind = 'adminedit') AS ts,
-          (SELECT COALESCE(jsonb_array_length(data->'list'), 0) FROM astera_data WHERE userid = @uid AND kind = 'gifts') AS gifts,
+          (SELECT COALESCE(jsonb_array_length(data->'list'), 0) FROM astera_data WHERE userid = @uid AND kind = @gk) AS gifts,
           (SELECT count(*) FROM astera_parcels p WHERE " + parcelAvailableSql + @") AS parcels",
-        new { uid });
+        new { uid, season = AsteraSeason(ctx), gk = AsteraGiftKind(AsteraSeason(ctx)) });
     return Results.Json(new
     {
         ts = long.TryParse((string?)r.ts, out var v) ? v : 0,
@@ -921,7 +932,7 @@ app.MapGet("/api/astera/parcels", (HttpContext ctx, DbService db) =>
     var rows = Dapper.SqlMapper.Query(conn,
         "SELECT p.id, p.title, p.message, p.gift::text AS gift FROM astera_parcels p WHERE " + parcelAvailableSql
         + (uid == null ? " AND (p.targets IS NULL OR p.targets = '')" : "") + " ORDER BY p.id",   // 비회원은 아이디 지정 소포 제외
-        new { uid = uid ?? "" });
+        new { uid = uid ?? "", season = AsteraSeason(ctx) });
     return Results.Json(rows.Select(r => new { id = (int)r.id, title = (string)r.title, message = (string)r.message, gift = JsonOr((string)r.gift, "{}") }));
 });
 
@@ -932,7 +943,7 @@ app.MapPost("/api/astera/parcels/{id:int}/claim", (int id, HttpContext ctx, DbSe
     if (uid == null) return Results.Unauthorized();
     using var conn = db.OpenConnection();
     var gift = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn,
-        "SELECT p.gift::text FROM astera_parcels p WHERE p.id = @id AND " + parcelAvailableSql, new { id, uid });
+        "SELECT p.gift::text FROM astera_parcels p WHERE p.id = @id AND " + parcelAvailableSql, new { id, uid, season = AsteraSeason(ctx) });
     if (gift == null) return Results.Json(new { ok = false, error = "받을 수 없는 소포입니다." });
     int inserted = Dapper.SqlMapper.Execute(conn,
         "INSERT INTO astera_parcel_claims (parcel_id, userid) VALUES (@id, @uid) ON CONFLICT DO NOTHING", new { id, uid });
@@ -949,7 +960,7 @@ app.MapGet("/api/astera/admin/parcels", (HttpContext ctx, DbService db) =>
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
     var rows = Dapper.SqlMapper.Query(conn, @"
-        SELECT p.id, p.title, p.message, p.gift::text AS gift, p.targets, p.starts_at, p.ends_at, p.active, p.created_by, p.created_at,
+        SELECT p.id, p.title, p.message, p.gift::text AS gift, p.targets, p.starts_at, p.ends_at, p.active, p.created_by, p.created_at, p.season,
                (SELECT count(*) FROM astera_parcel_claims c WHERE c.parcel_id = p.id) AS claims,
                (SELECT string_agg(c.userid, ', ' ORDER BY c.claimed_at) FROM astera_parcel_claims c WHERE c.parcel_id = p.id) AS claimers
         FROM astera_parcels p ORDER BY p.id DESC");
@@ -957,7 +968,8 @@ app.MapGet("/api/astera/admin/parcels", (HttpContext ctx, DbService db) =>
     {
         id = (int)r.id, title = (string)r.title, message = (string)r.message, gift = JsonOr((string)r.gift, "{}"),
         targets = (string?)r.targets, startsAt = (DateTime?)r.starts_at, endsAt = (DateTime?)r.ends_at, active = (bool)r.active,
-        createdBy = (string)r.created_by, createdAt = (DateTime)r.created_at, claims = (long)r.claims, claimers = (string?)r.claimers
+        createdBy = (string)r.created_by, createdAt = (DateTime)r.created_at, claims = (long)r.claims, claimers = (string?)r.claimers,
+        season = (short?)r.season
     }));
 });
 
@@ -979,11 +991,13 @@ app.MapPost("/api/astera/admin/parcels", async (HttpContext ctx, DbService db) =
     if (!b.TryGetProperty("gift", out var gift) || gift.ValueKind != System.Text.Json.JsonValueKind.Object) return Results.BadRequest();
     string giftJson = gift.GetRawText();
     if (giftJson.Length > 64 * 1024) return Results.StatusCode(413);
+    // 보낼 시즌: 1 / 2 / 그 밖(0) = 어느 시즌이든 (계정당 1번이라 먼저 받는 쪽 게임으로 감)
+    short? season = b.TryGetProperty("season", out var sv) && sv.ValueKind == System.Text.Json.JsonValueKind.Number && sv.TryGetInt16(out var sn) && (sn == 1 || sn == 2) ? sn : null;
     using var conn = db.OpenConnection();
     int id = Dapper.SqlMapper.ExecuteScalar<int>(conn, @"
-        INSERT INTO astera_parcels (title, message, gift, targets, starts_at, ends_at, created_by)
-        VALUES (@title, @message, CAST(@giftJson AS JSONB), NULLIF(@targets, ''), @starts, @ends, @uid) RETURNING id",
-        new { title, message, giftJson, targets, starts = D("startsAt"), ends = D("endsAt"), uid });
+        INSERT INTO astera_parcels (title, message, gift, targets, starts_at, ends_at, created_by, season)
+        VALUES (@title, @message, CAST(@giftJson AS JSONB), NULLIF(@targets, ''), @starts, @ends, @uid, @season) RETURNING id",
+        new { title, message, giftJson, targets, starts = D("startsAt"), ends = D("endsAt"), uid, season });
     return Results.Json(new { ok = true, id });
 });
 
@@ -1061,7 +1075,7 @@ app.MapPost("/api/astera/gifts/claim", (HttpContext ctx, DbService db) =>
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
     var data = Dapper.SqlMapper.QueryFirstOrDefault<string>(conn,
-        "DELETE FROM astera_data WHERE userid = @uid AND kind = 'gifts' RETURNING data::text", new { uid });
+        "DELETE FROM astera_data WHERE userid = @uid AND kind = @gk RETURNING data::text", new { uid, gk = AsteraGiftKind(AsteraSeason(ctx)) });
     return Results.Content(data ?? "{\"list\":[]}", "application/json; charset=utf-8");
 });
 

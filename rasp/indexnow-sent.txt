@@ -32,6 +32,7 @@ https://domang.org/notes/astera-online-trainers
 https://domang.org/notes/astera-parcel-dup
 https://domang.org/notes/astera-pc-anywhere
 https://domang.org/notes/astera-pc-box-and-reports
+https://domang.org/notes/astera-pixel-map-season-admin
 https://domang.org/notes/astera-pokegear-sym-only
 https://domang.org/notes/astera-pvp-lockstep
 https://domang.org/notes/astera-pvp-rating
@@ -42,6 +43,7 @@ https://domang.org/notes/astera-snow-caves
 https://domang.org/notes/astera-tester-fixes
 https://domang.org/notes/astera-tester-reports-1210
 https://domang.org/notes/astera-visible-wild
+https://domang.org/notes/astera-weekly-raid
 https://domang.org/notes/cloudflare-tunnel-no-port-forwarding
 https://domang.org/notes/drive-mobile-hidden-panel
 https://domang.org/notes/hdd-power-usb-hub

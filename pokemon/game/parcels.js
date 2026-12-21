@@ -29,12 +29,12 @@ const Parcels = {
   },
 
   async list() {
-    const r = await Server.api('/api/astera/parcels');
+    const r = await Server.api('/api/astera/parcels?season=' + Season.num());
     if (!r.ok) throw new Error('parcels ' + r.status);
     let l = await r.json();
     // 이 저장에서 이미 받은 소포는 빼고, 회원이면 서버에도 받은 것으로 기록해 둠 (머리 위 ! 표시가 다시 안 뜨게, 내용은 버림)
     const had = l.filter(p => this.gotLocally(p.id));
-    if (!this.guest()) for (const p of had) Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' }).catch(() => { });
+    if (!this.guest()) for (const p of had) Server.api('/api/astera/parcels/' + p.id + '/claim?season=' + Season.num(), { method: 'POST' }).catch(() => { });
     l = l.filter(p => !had.includes(p));
     this.waiting = l.length;
     return l;
@@ -99,7 +99,7 @@ SCRIPTS.mysteryGift = async function (w, c) {
     if (Parcels.gotLocally(p.id)) { await say('이미 받은 소포예요.', { speaker: S }); continue; }
     if (Parcels.guest()) res = { ok: true, gift: p.gift };   // 비회원: 목록에 온 내용을 바로 받음
     else {
-      try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim', { method: 'POST' })).json(); }
+      try { res = await (await Server.api('/api/astera/parcels/' + p.id + '/claim?season=' + Season.num(), { method: 'POST' })).json(); }
       catch (e) { res = { ok: false, error: '배송 시스템에 연결할 수 없어요.' }; }
     }
     if (!res.ok) { await say(res.error || '이 소포는 받을 수 없어요.', { speaker: S }); continue; }

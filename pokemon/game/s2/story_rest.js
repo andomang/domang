@@ -619,103 +619,185 @@ const S2_TOWNS = ['S2_DAWN', 'S2_EUM', 'S2_MUL', 'S2_HWA', 'S2_BYE', 'S2_BAR', '
 }
 
 // ------------------------------------------------------------
-// 지역 지도 (그림 대신 화면에 직접 그림 → 글자가 또렷함) + 공중날기
-//   좌표는 512x384 화면 기준. 길은 마을 사이 선, 지금 있는 곳은 깜빡이는 고리
+// 지역 지도 + 공중날기: 원작 지도 화면(테두리·커서·주인공 얼굴 그림)에 아스테라 지형을 픽셀로 그림
+//   방향키로 마을을 둘러보고(가 본 곳은 이름·소개), 공중날기에선 가 본 마을로 날아감
 // ------------------------------------------------------------
+// 지도 좌표는 지도 그림(480x272, 원작 지도와 같은 크기) 위의 점. 화면에는 (MAP_X, MAP_Y) 만큼 옮겨 그림
+//   그림은 240x136 픽셀로 그린 뒤 2배로 키움 (원작처럼 또렷한 픽셀)
+const S2_MAP_X = 16, S2_MAP_Y = 34;
 const S2_NODES = {
-  S2_DAWN: [255, 339], S2_EUM: [255, 288], S2_MUL: [372, 299], S2_HWA: [395, 215], S2_BYE: [300, 182], S2_BAR: [329, 104],
-  S2_AST: [205, 83], S2_SEO: [95, 64], S2_MOR: [110, 163], S2_LAKE: [225, 196], S2_LEAGUE: [139, 288],
+  S2_DAWN: [240, 236], S2_EUM: [240, 188], S2_MUL: [352, 196], S2_HWA: [376, 124], S2_BYE: [280, 108], S2_BAR: [312, 44],
+  S2_AST: [200, 36], S2_SEO: [80, 40], S2_MOR: [88, 116], S2_LAKE: [192, 124], S2_LEAGUE: [120, 196],
+};
+// 마을 한 줄 소개 (가 본 곳만 보여 줌)
+const S2_NODE_INFO = {
+  S2_DAWN: '모험이 시작되는 작은 마을', S2_EUM: '길과 사람이 모이는 도시 · 새싹 체육관', S2_MUL: '바닷바람이 부는 항구 · 물결 체육관 · 등대',
+  S2_HWA: '광산의 도시 · 화강 체육관', S2_BYE: '아스테라에서 가장 큰 도시 · 별빛 체육관 · 천문대', S2_BAR: '풍차가 도는 언덕 마을 · 바람 체육관',
+  S2_AST: '200년 전의 옛 수도 · 옛빛 체육관', S2_SEO: '오로라가 뜨는 눈의 마을 · 서리 체육관', S2_MOR: '모래바람의 도시 · 대지 체육관 · 주간 레이드',
+  S2_LAKE: '거울 호수 한가운데 닻의 탑', S2_LEAGUE: '여덟 배지를 모은 트레이너가 오르는 곳',
 };
 // 길(도로·숲·동굴)은 양 끝 마을 사이 어디쯤인지
 const S2_EDGES = { S2_R1: ['S2_DAWN', 'S2_EUM'], S2_R2: ['S2_EUM', 'S2_MUL', 0.3], S2_MOSS: ['S2_EUM', 'S2_MUL', 0.7], S2_R3: ['S2_MUL', 'S2_HWA'], S2_ECHO: ['S2_MUL', 'S2_HWA'],
   S2_MINE: ['S2_HWA', 'S2_HWA'], S2_R4: ['S2_HWA', 'S2_BYE'], S2_R5: ['S2_BYE', 'S2_BAR'], S2_R6: ['S2_BAR', 'S2_AST'], S2_AST_PAST: ['S2_AST', 'S2_AST'], S2_R7: ['S2_AST', 'S2_SEO'],
   S2_R8: ['S2_SEO', 'S2_MOR'], S2_GLACIER: ['S2_SEO', 'S2_MOR'], S2_R9: ['S2_MOR', 'S2_LAKE'], S2_ANCHOR: ['S2_LAKE', 'S2_LAKE'], S2_VICTORY: ['S2_LAKE', 'S2_LEAGUE'] };
 const S2_PATH = ['S2_DAWN', 'S2_EUM', 'S2_MUL', 'S2_HWA', 'S2_BYE', 'S2_BAR', 'S2_AST', 'S2_SEO', 'S2_MOR', 'S2_LAKE', 'S2_LEAGUE'];
-// 지금 있는 곳 → [x, y] (실내면 들어온 바깥 맵 기준)
+// 두 마을 사이 길: 원작 지도처럼 가로로 갔다가 세로로 꺾는 선. 꺾이는 점 = [b.x, a.y]
+function s2Bend(a, b) { return [b[0], a[1]]; }
+// 길 위의 t(0~1) 지점 (꺾인 선 전체 길이 기준)
+function s2AlongPath(a, b, t) {
+  const c = s2Bend(a, b), l1 = Math.abs(c[0] - a[0]), l2 = Math.abs(b[1] - c[1]), d = (l1 + l2) * t;
+  if (d <= l1) return [a[0] + Math.sign(c[0] - a[0]) * d, a[1]];
+  return [c[0], c[1] + Math.sign(b[1] - c[1]) * (d - l1)];
+}
+// 지금 있는 곳 → 지도 그림 위 [x, y] (실내면 들어온 바깥 맵 기준)
 function s2Here() {
   const w = Game.world; if (!w) return null;
   // 바깥 맵·동굴(S2_EDGES 에 있음)은 그 자리, 그 밖의 실내는 들어온 바깥 맵
   const k2 = MAPS[w.key] || S2_EDGES[w.key] ? w.key : (Player.returnPoint && Player.returnPoint.map);
   if (S2_NODES[k2]) return S2_NODES[k2];
   const e = S2_EDGES[k2]; if (!e) return null;
-  const a = S2_NODES[e[0]], b = S2_NODES[e[1]], t = e[2] === undefined ? 0.5 : e[2];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return s2AlongPath(S2_NODES[e[0]], S2_NODES[e[1]], e[2] === undefined ? 0.5 : e[2]);
 }
+// 지도에서 이름이 보이는 곳 (새벽마을은 처음부터, 닻의 탑은 모래시티에 가 본 뒤부터)
+function s2NodeSeen(k) { return k === 'S2_DAWN' || (k === 'S2_LAKE' ? Flags.has('s2v_S2_MOR') : Flags.has('s2v_' + k)); }
+// 지금 있는 곳 → 가장 가까운 지도 점 이름 (커서 처음 자리)
+function s2HereKey() {
+  const h = s2Here(); if (!h) return 'S2_DAWN';
+  let best = 'S2_DAWN', bd = 1e9;
+  for (const [k, p] of Object.entries(S2_NODES)) { const d = Math.hypot(p[0] - h[0], p[1] - h[1]); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+
+// 지도 바탕 그림 (한 번만 만듦): 바다·해안·지형·길을 240x136 픽셀로 그림
+function s2MapArt() {
+  if (s2MapArt.c) return s2MapArt.c;
+  const W = 240, H = 136;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  s2MapArt.c = c;
+  if (!g || typeof g.fillRect !== 'function') return c;
+  const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // 부드러운 잡음 (해안선이 울퉁불퉁하게)
+  const vn = (x, y, s) => { const X = Math.floor(x / s), Y = Math.floor(y / s), fx = x / s - X, fy = y / s - Y;
+    const a = hsh(X, Y), b = hsh(X + 1, Y), cc = hsh(X, Y + 1), d = hsh(X + 1, Y + 1), u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v; };
+  const N = Object.fromEntries(Object.entries(S2_NODES).map(([k, [x, y]]) => [k, [x / 2, y / 2]]));
+  // 땅: 마을마다 둥근 땅 + 잡음. 1 이상이면 땅
+  const land = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let f = 0;
+    for (const [k, [nx, ny]] of Object.entries(N)) f = Math.max(f, 1 - Math.hypot(x - nx, (y - ny) * 1.1) / (k === 'S2_LAKE' ? 34 : 29));
+    f += (vn(x, y, 14) - 0.5) * 0.5 + (vn(x, y, 5) - 0.5) * 0.12;
+    land[y * W + x] = f > 0.12 && x > 3 && y > 2 && x < W - 4 && y < H - 3 ? 1 : 0;
+  }
+  // 바다에서 떨어진 거리 (해안 띠를 그리려고)
+  const dist = new Uint8Array(W * H).fill(255), q = [];
+  for (let i = 0; i < W * H; i++) if (!land[i]) { dist[i] = 0; q.push(i); }
+  for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, y = (i / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (dist[j] > dist[i] + 1) { dist[j] = dist[i] + 1; q.push(j); } } }
+  // 지형: 가장 가까운 마을에 따라 색
+  // 지형은 마을 둘레(반지름 약 22)까지만, 경계는 잡음으로 들쭉날쭉하게. 그 밖은 풀밭
+  const near = (x, y) => { let best = null, bd = 1e9; for (const [k, [nx, ny]] of Object.entries(N)) { const d = Math.hypot(x - nx, y - ny) + (vn(x, y, 6) - 0.5) * 14 + (hsh(x, y) - 0.5) * 3; if (d < bd) { bd = d; best = k; } } return bd < 22 ? best : null; };
+  const BIOME = { S2_SEO: ['#e8f0f8', '#c8d8ec'], S2_MOR: ['#e8c878', '#d4ae5c'], S2_HWA: ['#c8a878', '#b49064'], S2_AST: ['#98b88c', '#86a87c'], S2_BAR: ['#8cd48c', '#7cc47c'] };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let col;
+    if (!land[i]) {
+      // 바다: 원작처럼 밝은 하늘색 + 가끔 물결 점, 해안 가까이는 얕은 물
+      let dl = 9; for (let r = 1; r <= 2 && dl === 9; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (land[(y + dy) * W + x + dx]) dl = r;
+      col = dl === 1 ? '#8cd8f0' : (y % 6 === 0 && (x + y * 3) % 13 < 3 ? '#78c8ec' : '#58b8e0');
+    } else if (dist[i] === 1) col = '#a07840';          // 해안선
+    else if (dist[i] === 2) col = '#e8d8a0';            // 모래사장
+    else { const b = BIOME[near(x, y)] || ['#6cc28c', '#5cb07c']; col = (x + y) % 2 === 0 && hsh(x, y) < 0.35 ? b[1] : b[0]; }
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
+  const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  // 장식: 나무(작은 숲), 산, 눈 덮인 산, 모래 언덕, 호수와 닻의 탑
+  const tree = (x, y) => { px(x - 1, y - 3, 3, 3, '#2f7a44'); px(x - 1, y - 3, 1, 1, '#58b070'); px(x, y, 1, 1, '#6a4a2a'); };
+  const mount = (x, y, snow) => { for (let r = 0; r < 5; r++) { px(x - r, y - 4 + r, r * 2 + 1, 1, r < 2 && snow ? '#ffffff' : (r < 2 ? '#c8c0b0' : '#8c8478')); } px(x - 4, y + 1, 4, 1, '#6c6458'); };
+  const onLand = (x, y) => land[(y | 0) * W + (x | 0)] && dist[(y | 0) * W + (x | 0)] > 3;
+  const scatter = (cx, cy, rx, ry, n, f, seed) => { for (let i = 0; i < n; i++) { const x = Math.round(cx + (hsh(seed, i) - 0.5) * rx * 2), y = Math.round(cy + (hsh(i, seed) - 0.5) * ry * 2); if (onLand(x, y)) f(x, y); } };
+  const mid = (a, b, t) => { const p = s2AlongPath(S2_NODES[a], S2_NODES[b], t); return [p[0] / 2, p[1] / 2]; };
+  { const [x, y] = mid('S2_EUM', 'S2_MUL', 0.7); scatter(x, y + 8, 14, 7, 22, tree, 3); }   // 이끼숲
+  scatter(N.S2_DAWN[0] - 18, N.S2_DAWN[1] - 4, 8, 6, 8, tree, 5);
+  scatter(N.S2_AST[0] + 16, N.S2_AST[1] + 14, 10, 6, 8, tree, 7);
+  scatter(N.S2_HWA[0] + 14, N.S2_HWA[1] - 10, 10, 8, 6, (x, y) => mount(x, y, false), 11);   // 광산
+  scatter(N.S2_SEO[0] + 4, N.S2_SEO[1] + 22, 16, 6, 6, (x, y) => mount(x, y, true), 13);     // 빙하골
+  scatter(N.S2_MOR[0] - 4, N.S2_MOR[1] + 14, 12, 6, 6, (x, y) => { px(x - 3, y, 7, 1, '#c09848'); px(x - 2, y - 1, 5, 1, '#f0d890'); }, 17);   // 모래 언덕
+  // 거울 호수 + 닻의 탑
+  const [lx, ly] = N.S2_LAKE;
+  for (let y = -10; y <= 10; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x / 14, y / 10); if (d <= 1) px(lx + x, ly + y, 1, 1, d > 0.82 ? '#3878b8' : (d > 0.7 && (x + y) % 3 === 0 ? '#80c8f0' : '#4898d8')); }
+  px(lx - 1, ly - 9, 3, 9, '#e8e0f8'); px(lx - 1, ly - 9, 1, 9, '#b8a8e0'); px(lx - 2, ly - 1, 5, 2, '#9080c0'); px(lx, ly - 11, 1, 2, '#f8d030');
+  // 길: 회색 테두리 → 흰 선 (원작 지도처럼 가로·세로로 꺾임)
+  const seg = (a, b, w, col) => { const x0 = Math.min(a[0], b[0]) / 2, y0 = Math.min(a[1], b[1]) / 2; px(x0 - w, y0 - w, Math.abs(a[0] - b[0]) / 2 + w * 2 + 1, Math.abs(a[1] - b[1]) / 2 + w * 2 + 1, col); };
+  for (const [w, col] of [[1, '#68707c'], [0, '#f8f8f8']]) for (let i = 0; i < S2_PATH.length - 1; i++) {
+    const a = S2_NODES[S2_PATH[i]], b = S2_NODES[S2_PATH[i + 1]], c2 = s2Bend(a, b);
+    seg(a, c2, w, col); seg(c2, b, w, col);
+  }
+  return c;
+}
+
 class S2RegionMap2 extends Win {
-  // fly: 공중날기 모드 (가 본 마을 사이를 ←→ 로 고르고 A 로 날아감)
+  // fly: 공중날기 모드 (가 본 마을만 고를 수 있고 A 로 날아감). 보기 모드: 모든 곳을 방향키로 둘러봄
   constructor(fly) {
     super(); this.fly = fly; this.t = 0;
-    this.list = S2_TOWNS.filter(k => k === 'S2_DAWN' || Flags.has('s2v_' + k));
-    const cur = Game.world && Game.world.key;
-    this.i = Math.max(0, this.list.indexOf(cur));
+    this.list = fly ? S2_TOWNS.filter(k => k === 'S2_DAWN' || Flags.has('s2v_' + k)) : Object.keys(S2_NODES);
+    const cur = Game.world && Game.world.key, hk = S2_NODES[cur] ? cur : s2HereKey();
+    this.k = this.list.includes(hk) ? hk : this.list[0];
+  }
+  // 누른 방향 쪽에서 가장 가까운 곳으로 커서 이동 (방향에서 많이 벗어난 곳은 덜 가깝게 침)
+  move(dir) {
+    const [dx, dy] = DIRS[dir], [x0, y0] = S2_NODES[this.k];
+    let best = null, bs = 1e9;
+    for (const k of this.list) {
+      if (k === this.k) continue;
+      const [x, y] = S2_NODES[k], ax = x - x0, ay = y - y0, fwd = ax * dx + ay * dy;
+      if (fwd <= 0) continue;
+      const s = fwd + Math.abs(ax * dy - ay * dx) * 2;
+      if (s < bs) { bs = s; best = k; }
+    }
+    if (best) { this.k = best; SE.cursor(); }
   }
   update() {
     this.t++;
+    for (const d of ['up', 'down', 'left', 'right']) if (Input.rep(d)) this.move(d);
     if (this.fly) {
-      if (Input.rep('left') || Input.rep('up')) { this.i = (this.i + this.list.length - 1) % this.list.length; SE.cursor(); }
-      if (Input.rep('right') || Input.rep('down')) { this.i = (this.i + 1) % this.list.length; SE.cursor(); }
-      if (Input.trig('A')) { SE.ok(); this.close(this.list[this.i]); }
+      if (Input.trig('A')) { SE.ok(); this.close(this.k); }
       if (Input.trig('B')) { SE.cancel(); this.close(null); }
-    } else if (Input.trig('A') || Input.trig('B')) { SE.cancel(); this.close(); }
+    } else if (Input.trig('B') || Input.trig('A')) { SE.cancel(); this.close(); }
   }
   draw(ctx) {
-    // 바다
-    const g = ctx.createLinearGradient(0, 0, 0, SCREEN_H); g.addColorStop(0, '#1b4f74'); g.addColorStop(1, '#123a58');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
-    for (let y = 20; y < SCREEN_H; y += 24) { ctx.beginPath(); for (let x = 0; x <= SCREEN_W; x += 16) ctx.lineTo(x, y + Math.sin((x + this.t) / 30) * 2); ctx.stroke(); }
-    // 땅 (곡선으로 이은 대륙 모양)
-    const land = [[70, 40], [170, 30], [262, 52], [362, 62], [424, 132], [436, 236], [414, 322], [312, 362], [236, 372], [152, 332], [88, 296], [64, 206], [44, 112]];
-    const blob = (pts, fill, stroke) => {
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i], b = pts[(i + 1) % pts.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        if (i === 0) ctx.moveTo(m[0], m[1]); else ctx.quadraticCurveTo(a[0], a[1], m[0], m[1]);
-      }
-      const a = pts[0], b = pts[1]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-      ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke(); }
-    };
-    blob(land, '#d8c98a', null);   // 모래사장 테두리
-    blob(land.map(([x, y]) => [256 + (x - 256) * 0.95, 200 + (y - 200) * 0.95]), '#5f9a4e', '#4c7f3e');
-    // 지형 느낌: 북서쪽 눈밭, 서쪽 사막, 북쪽 바람 언덕
-    const patch = (x, y, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); };
-    patch(100, 66, 52, 30, 'rgba(240,248,255,0.85)');
-    patch(112, 166, 44, 30, 'rgba(226,196,120,0.9)');
-    patch(330, 104, 40, 24, 'rgba(140,190,110,0.8)');
-    patch(205, 83, 36, 22, 'rgba(120,96,150,0.45)');
-    // 거울 호수 + 닻의 탑
-    patch(225, 196, 34, 28, '#3d8fc0'); patch(225, 196, 26, 20, '#5fb2df');
-    ctx.fillStyle = '#e8e0f8'; ctx.fillRect(222, 184, 6, 16); ctx.fillStyle = '#b8a8e0'; ctx.fillRect(220, 198, 10, 4);
-    // 길
-    ctx.lineCap = 'round';
-    for (let i = 0; i < S2_PATH.length - 1; i++) {
-      const a = S2_NODES[S2_PATH[i]], b = S2_NODES[S2_PATH[i + 1]];
-      ctx.strokeStyle = '#3f6a33'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      ctx.strokeStyle = '#efe2b0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    }
-    // 마을 (가 본 곳은 밝게, 안 가 본 곳은 이름 대신 ???)
+    const X = S2_MAP_X, Y = S2_MAP_Y;
+    drawImg(ctx, 'Graphics/UI/Town Map/bg.png', 0, 0) || (ctx.fillStyle = '#383848', ctx.fillRect(0, 0, SCREEN_W, SCREEN_H));
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(s2MapArt(), X, Y, 480, 272);
+    ctx.restore();
+    // 마을: 원작처럼 빨간 네모 (안 가 본 곳은 회색). 큰 도시는 가로로 김
     for (const [k, [x, y]] of Object.entries(S2_NODES)) {
-      const seen = k === 'S2_DAWN' || k === 'S2_LAKE' && Flags.has('s2v_S2_MOR') || Flags.has('s2v_' + k);
-      const big = k === 'S2_LEAGUE' || k === 'S2_BYE';
-      ctx.fillStyle = '#20303c'; ctx.fillRect(x - 7, y - 7, 14, 14);
-      ctx.fillStyle = seen ? (k === 'S2_LAKE' ? '#c8b8ff' : '#f86048') : '#8a8a8a'; ctx.fillRect(x - 5, y - 5, 10, 10);
-      if (big) { ctx.strokeStyle = '#f8d030'; ctx.lineWidth = 2; ctx.strokeRect(x - 8, y - 8, 16, 16); }
-      const name = seen ? (k === 'S2_LAKE' ? '닻의 탑' : MAPS[k].name) : '???';
-      const below = y < 120 || k === 'S2_LAKE';
-      text(ctx, name, x, below ? y + 10 : y - 28, { size: 16, align: 'center', ...WHITE_TEXT });
+      if (k === 'S2_LAKE') continue;   // 닻의 탑은 그림에 있음
+      const seen = s2NodeSeen(k), wide = k === 'S2_BYE' || k === 'S2_LEAGUE';
+      const w = wide ? 24 : 16, h = 14, l = X + x - w / 2, t = Y + y - h / 2;
+      ctx.fillStyle = '#382830'; ctx.fillRect(l, t, w, h);
+      ctx.fillStyle = seen ? '#e04850' : '#9098a8'; ctx.fillRect(l + 2, t + 2, w - 4, h - 4);
+      ctx.fillStyle = seen ? '#f89098' : '#c0c8d0'; ctx.fillRect(l + 2, t + 2, w - 4, 2);
+      ctx.fillStyle = seen ? '#a02838' : '#687080'; ctx.fillRect(l + 2, t + h - 4, w - 4, 2);
     }
-    // 지금 있는 곳 / 날아갈 곳
-    const here = this.fly ? S2_NODES[this.list[this.i]] : s2Here();
-    if (here) {
-      const r = 10 + Math.abs(Math.sin(this.t / 12)) * 4;
-      ctx.strokeStyle = this.fly ? '#60d0ff' : '#ffffff'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(here[0], here[1], r, 0, Math.PI * 2); ctx.stroke();
+    // 지금 있는 곳: 주인공 얼굴 (깜빡임)
+    const here = s2Here();
+    if (here && Math.floor(this.t / 20) % 4 !== 3) {
+      const hx = X + here[0], hy = Y + here[1];
+      drawImg(ctx, 'Graphics/UI/Town Map/player_POKEMONTRAINER_' + (Player.gender === 'F' ? 'Leaf' : 'Red') + '.png', 0, 0, 32, 32, hx - 12, hy - 12, 24, 24) || (ctx.fillStyle = '#f33', ctx.fillRect(hx - 4, hy - 4, 8, 8));
     }
-    // 아래 안내 줄
-    ctx.fillStyle = 'rgba(16,24,40,0.82)'; ctx.fillRect(0, SCREEN_H - 34, SCREEN_W, 34);
-    const w = Game.world, nm = this.fly ? MAPS[this.list[this.i]].name + '(으)로 날아갈까요?  ←→ 고르기 · A 날기 · B 취소' : '현재 위치: ' + ((w && w.def && w.def.name) || '알 수 없음') + '   ·   배지 ' + Player.badges.length + ' / 8';
-    textFit(ctx, nm, 12, SCREEN_H - 28, SCREEN_W - 24, { size: 18, ...WHITE_TEXT });
-    text(ctx, '아스테라 지방', 12, 8, { size: 20, ...WHITE_TEXT });
+    // 커서 (원작 커서 그림, 두 장면을 번갈아)
+    const [cx, cy] = S2_NODES[this.k], f = Math.floor(this.t / 16) % 2;
+    drawImg(ctx, 'Graphics/UI/Town Map/cursor.png', f * 32, 0, 32, 32, X + cx - 16, Y + cy - 16, 32, 32) || (ctx.strokeStyle = '#6ff', ctx.strokeRect(X + cx - 12, Y + cy - 12, 24, 24));
+    // 위: 지방 이름 · 아래: 고른 곳 이름과 소개
+    text(ctx, this.fly ? '공중날기' : '아스테라 지방', 20, 6, { size: 20, ...WHITE_TEXT });
+    text(ctx, '배지 ' + Player.badges.length + ' / 8', 492, 6, { size: 18, align: 'right', ...WHITE_TEXT });
+    const seen = s2NodeSeen(this.k), name = seen ? (this.k === 'S2_LAKE' ? '거울 호수 · 닻의 탑' : MAPS[this.k].name) : '???';
+    const isHere = s2HereKey() === this.k && S2_NODES[Game.world && Game.world.key];
+    textFit(ctx, name + (isHere ? '   ◀ 현재 위치' : ''), 24, 312, 464, { size: 20, ...WHITE_TEXT });
+    const sub = this.fly ? '방향키 고르기 · A 날아가기 · B 취소' : (seen ? S2_NODE_INFO[this.k] : '아직 가 보지 않은 곳') + '   (B 닫기)';
+    textFit(ctx, sub, 24, 336, 464, { size: 15, color: '#c8d0e8', shadow: '#202030' });
   }
 }
 {

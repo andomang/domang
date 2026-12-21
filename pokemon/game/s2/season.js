@@ -31,6 +31,8 @@ const Season = {
   // 지금 시즌의 저장 키
   saveKey(user) { return (this.is2() ? 'astera_save_s2' : 'astera_save_v1') + (user ? '_' + user : ''); },
   // 서버 데이터 종류: 시즌 2 저장은 's2save' (시즌 1 'save' 를 덮어쓰지 않게)
+  // 서버에 보내는 시즌 번호 (소포·관리자 선물·주기 확인 ?season=)
+  num() { return this.is2() ? 2 : 1; },
   serverKind(kind) { return kind === 'save' && this.is2() ? 's2save' : kind; },
   // 새 게임을 시작하는 맵
   startMap() { return this.is2() ? ['S2_HOME', 10, 6] : ['HOME', 10, 6]; },

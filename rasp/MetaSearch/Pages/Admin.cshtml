@@ -139,7 +139,7 @@
                 <p class="note" id="pokeLoading">게임 데이터를 불러오는 중…</p>
                 <div class="poke-grid" id="pokeMain" hidden>
                     <section class="box-line">
-                        <div class="ph"><b>회원</b><span class="sp"></span><input id="q" placeholder="아이디·닉네임·이름" style="width:150px" aria-label="게임 회원 검색" /><button type="button" id="reload">새로고침</button></div>
+                        <div class="ph"><b>회원</b><select id="pk-season" aria-label="볼 시즌" style="margin-left:8px"><option value="2">시즌 2 기록</option><option value="1">시즌 1 기록</option></select><span class="sp"></span><input id="q" placeholder="아이디·닉네임·이름" style="width:150px" aria-label="게임 회원 검색" /><button type="button" id="reload">새로고침</button></div>
                         <div class="plist" id="plist"><div class="empty">불러오는 중…</div></div>
                     </section>
                     <section class="box-line" id="detailPanel">
@@ -153,6 +153,7 @@
                         <div class="sec"><h3>새 소포 만들기</h3>
                             <div class="kv">
                                 <label>제목 (60자)<input id="pc-title" maxlength="60" placeholder="예: 오픈 기념 이로치 레쿠쟈"></label>
+                                <label>보낼 게임<select id="pc-season"><option value="2">시즌 2</option><option value="1">시즌 1</option><option value="0">어느 시즌이든 (먼저 받는 쪽)</option></select></label>
                                 <label>받는 사람<input id="pc-targets" placeholder="비우면 전원 · 아이디를 쉼표로"></label>
                                 <label>시작 (비우면 바로)<input id="pc-start" type="datetime-local"></label>
                                 <label>마감 (비우면 계속)<input id="pc-end" type="datetime-local"></label>

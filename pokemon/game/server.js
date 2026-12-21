@@ -208,7 +208,7 @@ if (Server.enabled) {
     if (!w || Game.scene !== w || w.busy || Game.ui.length || !Player.party || !Player.party.length) return;
     this._claiming = true;
     try {
-      const r = await this.api('/api/astera/gifts/claim', { method: 'POST' });
+      const r = await this.api('/api/astera/gifts/claim?season=' + Season.num(), { method: 'POST' });
       if (!r.ok) return;
       const list = ((await r.json()) || {}).list || [];
       if (!list.length) return;
@@ -288,7 +288,7 @@ if (Server.enabled) {
   Server.poll = async function () {
     if (!Account.user || this.reloading || document.hidden) return;
     try {
-      const r = await this.api('/api/astera/poll');
+      const r = await this.api('/api/astera/poll?season=' + Season.num());
       if (!r.ok) return;
       const j = await r.json();
       await this.checkAdminEdit(j.ts || 0);

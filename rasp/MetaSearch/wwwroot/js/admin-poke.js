@@ -9,8 +9,11 @@
 // ── 게임 데이터 ──
 var G = window.GAMEDATA, SP = G.species, MV = G.moves, IT = G.items, META = window.ASTERA_META;
 var ASSET = '/pokemon/Pokemon Another Red_PWT_250821/';
-var BADGES = META.badges.map(function (b) { return b[0]; });
-// 주요 진행 플래그 (게임 코드의 Flags 이름)
+// 시즌마다 배지·진행 표시가 다름 (시즌 고르기 칸 pk-season 에 맞춰 고름)
+function is2() { var s = document.getElementById('pk-season'); return !!s && s.value === '2'; }
+function badgeList() { return (is2() && META.s2badges) ? META.s2badges : META.badges; }
+// 주요 진행 플래그 (게임 코드의 Flags 이름). 시즌 2 는 S2_FLAGS
+var S2_FLAGS = [['s2_starter', '스타팅 받음'], ['s2_rival2', '카이 2차전'], ['s2_mine_admin', '광산 사건'], ['s2_obs1', '천문대'], ['s2_fly', '공중날기'], ['s2_ast_fixed', '옛 수도의 시간'], ['s2_anchor_done', '닻의 탑'], ['s2_champion', '챔피언'], ['s1raid', '시즌 1 레이드 보상권'], ['s1raid_used', '보상권 사용']];
 var STORY_FLAGS = [['starter', '스타팅 받음'], ['pokedex', '도감 받음'], ['rival1', '라이벌 1차전'], ['rival2', '라이벌 2차전'], ['megaring', '메가링'], ['origin_done', '균열단 사건 해결'], ['champion', '챔피언'], ['gift_cleffa', '천문대 삐'], ['gift_lapras', '등대 라프라스']];
 
 var $ = function (id) { return document.getElementById(id); };
@@ -22,12 +25,14 @@ function mvName(id) { return MV[id] ? MV[id].name : id; }
 function itName(id) { return IT[id] ? IT[id].name : id; }
 function fmtTime(sec) { sec = +sec || 0; var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h + '시간 ' + m + '분'; }
 function mapName(k) { return (META.maps && META.maps[k]) || k || '-'; }
+// 보고 고칠 시즌 (회원 기록). 위쪽 고르기 칸에서 바꿈
+function seasonQ() { var s = $('pk-season'); return '?season=' + (s ? s.value : '1'); }
 function api(url, opt) { return fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opt || {})); }
 
 // ── 회원 목록 ──
 var players = [], cur = null, save = null, dirty = false, selBox = null;
 function loadPlayers() {
-    api('/api/astera/admin/players').then(function (r) { return r.json(); }).then(function (list) { players = list; renderList(); })
+    api('/api/astera/admin/players' + seasonQ()).then(function (r) { return r.json(); }).then(function (list) { players = list; renderList(); })
         .catch(function () { $('plist').innerHTML = '<div class="empty">목록을 불러오지 못했습니다.</div>'; });
 }
 function renderList() {
@@ -36,7 +41,7 @@ function renderList() {
     if (!rows.length) { $('plist').innerHTML = '<div class="empty">게임 기록이 있는 회원이 없습니다.</div>'; return; }
     $('plist').innerHTML = rows.map(function (p) {
         var party = (p.party || []).map(function (m) { return icon(m.s, m.sh); }).join('');
-        var champ = p.flags && p.flags.champion ? ' <span class="tag y">챔피언</span>' : '';
+        var champ = p.flags && (is2() ? p.flags.s2_champion : p.flags.champion) ? ' <span class="tag y">챔피언</span>' : '';
         return '<div class="pl' + (cur === p.userId ? ' on' : '') + '" data-id="' + esc(p.userId) + '">' +
             '<div><span class="id">' + esc(p.userId) + '</span> <span class="meta">' + esc(p.nick) + ' · 주인공 ' + esc(p.name || '-') + champ + '</span>' +
             '<div class="meta">배지 ' + (p.badges || []).length + ' · ' + Number(p.money || 0).toLocaleString() + '원 · 포획 ' + p.caught + ' · 박스 ' + p.boxed + ' · ' + esc(mapName(p.map)) + ' · ' + fmtTime(p.playTime) + '</div></div>' +
@@ -51,12 +56,17 @@ $('plist').addEventListener('click', function (e) {
 });
 $('q').addEventListener('input', renderList);
 $('reload').addEventListener('click', loadPlayers);
+// 시즌을 바꾸면 목록을 다시 받고 열어 둔 기록은 닫음 (다른 시즌 기록에 잘못 저장하지 않게)
+$('pk-season').addEventListener('change', function (e) {
+    if (dirty && !window.confirm('저장하지 않은 수정이 있습니다. 버리고 시즌을 바꿀까요?')) { e.target.value = e.target.value === '2' ? '1' : '2'; return; }
+    cur = null; save = null; setDirty(false); $('detailPanel').innerHTML = '<div class="empty">왼쪽에서 회원을 고르세요.</div>'; loadPlayers();
+});
 
 // ── 상세 ──
 function openPlayer(id) {
     cur = id; selBox = null; renderList();
     $('detailPanel').innerHTML = '<div class="empty">불러오는 중...</div>';
-    api('/api/astera/admin/save/' + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    api('/api/astera/admin/save/' + encodeURIComponent(id) + seasonQ()).then(function (r) { if (!r.ok) throw 0; return r.json(); })
         .then(function (s) { save = s; save.boxes = save.boxes || []; save.bag = save.bag || {}; save.flags = save.flags || {}; save.badges = save.badges || []; setDirty(false); renderDetail(); })
         .catch(function () { $('detailPanel').innerHTML = '<div class="empty">기록을 불러오지 못했습니다.</div>'; });
 }
@@ -77,8 +87,9 @@ function monCard(m, where, i) {
 
 function renderDetail() {
     var s = save, p = players.find(function (x) { return x.userId === cur; }) || {};
-    var badgeHtml = BADGES.map(function (b, i) { return '<label><input type="checkbox" data-badge="' + esc(b) + '"' + (s.badges.indexOf(b) >= 0 ? ' checked' : '') + '>' + (i + 1) + '. ' + esc(b) + ' <small style="color:var(--muted)">' + esc(META.badges[i][1]) + '</small></label>'; }).join('');
-    var flagHtml = STORY_FLAGS.map(function (f) { return '<label><input type="checkbox" data-flag="' + f[0] + '"' + (s.flags[f[0]] ? ' checked' : '') + '>' + f[1] + '</label>'; }).join('');
+    var BL = badgeList();
+    var badgeHtml = BL.map(function (bb, i) { var b = bb[0]; return '<label><input type="checkbox" data-badge="' + esc(b) + '"' + (s.badges.indexOf(b) >= 0 ? ' checked' : '') + '>' + (i + 1) + '. ' + esc(b) + ' <small style="color:var(--muted)">' + esc(bb[1]) + '</small></label>'; }).join('');
+    var flagHtml = (is2() ? S2_FLAGS : STORY_FLAGS).map(function (f) { return '<label><input type="checkbox" data-flag="' + f[0] + '"' + (s.flags[f[0]] ? ' checked' : '') + '>' + f[1] + '</label>'; }).join('');
     var caught = Object.keys(s.caught || {}).length, seen = Object.keys(s.seen || {}).length;
     var boxes = (s.boxes || []).map(function (b, bi) {
         return '<div class="boxrow"><div>박스 ' + (bi + 1) + ' <small>(' + b.length + '/30)</small></div><div class="boxgrid">' +
@@ -148,7 +159,7 @@ function bindDetail() {
     $('f-money').addEventListener('input', function (e) { s.money = Math.max(0, Math.min(9999999, +e.target.value || 0)); mark(); });
     P.querySelectorAll('[data-badge]').forEach(function (cb) { cb.addEventListener('change', function () {
         var set = {}; P.querySelectorAll('[data-badge]').forEach(function (c) { if (c.checked) set[c.dataset.badge] = 1; });
-        s.badges = BADGES.filter(function (b) { return set[b]; }); mark(); renderDetail();
+        s.badges = badgeList().map(function (bb) { return bb[0]; }).filter(function (b) { return set[b]; }); mark(); renderDetail();
     }); });
     P.querySelectorAll('[data-flag]').forEach(function (cb) { cb.addEventListener('change', function () { if (cb.checked) s.flags[cb.dataset.flag] = true; else delete s.flags[cb.dataset.flag]; mark(); }); });
     // 포켓몬 카드 조작
@@ -263,7 +274,7 @@ function deposit(m) {
 function alertMsg(t) { var m = $('saveMsg'); if (m) { m.textContent = t; m.className = 'msg dirty'; } }
 function doSave() {
     var btn = $('saveBtn'); btn.disabled = true;
-    api('/api/astera/admin/save/' + encodeURIComponent(cur), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(save) })
+    api('/api/astera/admin/save/' + encodeURIComponent(cur) + seasonQ(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(save) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
         .then(function (x) {
             btn.disabled = false;
@@ -326,7 +337,7 @@ $('pc-create').addEventListener('click', function () {
     if (!title) { $('pc-msgout').textContent = '제목을 입력하세요.'; return; }
     if (!parcel.mons.length && !Object.keys(parcel.items).length) { $('pc-msgout').textContent = '포켓몬이나 도구를 하나 이상 넣으세요.'; return; }
     var iso = function (v) { return v ? new Date(v).toISOString() : ''; };   // 내 시간(KST) → UTC
-    var body = { title: title, message: $('pc-msg').value.trim(), targets: $('pc-targets').value.trim(), startsAt: iso($('pc-start').value), endsAt: iso($('pc-end').value), gift: parcel };
+    var body = { title: title, message: $('pc-msg').value.trim(), targets: $('pc-targets').value.trim(), season: +$('pc-season').value, startsAt: iso($('pc-start').value), endsAt: iso($('pc-end').value), gift: parcel };
     api('/api/astera/admin/parcels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         .then(function (r) { return r.json(); }).then(function (j) {
             if (!j.ok) { $('pc-msgout').textContent = '실패: ' + (j.error || ''); return; }
@@ -339,12 +350,12 @@ function fmtDate(d) { return d ? new Date(d + (String(d).endsWith('Z') ? '' : 'Z
 function loadParcels() {
     api('/api/astera/admin/parcels').then(function (r) { return r.json(); }).then(function (list) {
         if (!list.length) { $('pc-table').innerHTML = '<div style="color:var(--muted)">아직 보낸 소포가 없습니다.</div>'; return; }
-        $('pc-table').innerHTML = '<table><tr><th>#</th><th>제목</th><th>내용</th><th>받는 사람</th><th>기간</th><th>받은 사람</th><th>상태</th><th></th></tr>' +
+        $('pc-table').innerHTML = '<table><tr><th>#</th><th>제목</th><th>내용</th><th>시즌</th><th>받는 사람</th><th>기간</th><th>받은 사람</th><th>상태</th><th></th></tr>' +
             list.map(function (p) {
                 var g = p.gift || {}, inside = (g.mons || []).map(monLabel).concat(Object.keys(g.items || {}).map(function (id) { return itName(id) + '×' + g.items[id]; })).join(', ');
                 var period = (p.startsAt || p.endsAt) ? (fmtDate(p.startsAt) || '지금') + ' ~ ' + (fmtDate(p.endsAt) || '계속') : '제한 없음';
                 return '<tr><td>' + p.id + '</td><td><b>' + esc(p.title) + '</b><br><small style="color:var(--muted)">' + esc(p.message) + '</small></td><td>' + esc(inside) + '</td>' +
-                    '<td>' + esc(p.targets || '전원') + '</td><td>' + esc(period) + '</td>' +
+                    '<td>' + (p.season ? '시즌 ' + p.season : '어느 시즌이든') + '</td><td>' + esc(p.targets || '전원') + '</td><td>' + esc(period) + '</td>' +
                     '<td title="' + esc(p.claimers || '') + '">' + p.claims + '명' + (p.claimers ? '<br><small style="color:var(--muted)">' + esc(p.claimers.length > 60 ? p.claimers.slice(0, 60) + '…' : p.claimers) + '</small>' : '') + '</td>' +
                     '<td><label><input type="checkbox" data-pact="' + p.id + '"' + (p.active ? ' checked' : '') + '> 받기 가능</label></td>' +
                     '<td><button class="del" data-pdel="' + p.id + '">삭제</button></td></tr>';

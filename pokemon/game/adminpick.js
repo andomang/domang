@@ -191,7 +191,7 @@ function addGiftControls() {
     const gift = { mon: m.toJSON(), items: {}, from: Account.user, at: Date.now() };
     if (document.getElementById('a-band').checked) gift.items.DYNAMAXBAND = 1;
     try {
-      const r = await Server.api('/api/astera/admin/gift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, gift }) });
+      const r = await Server.api('/api/astera/admin/gift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, gift, season: Season.num() }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { Admin.msg('보내기 실패: ' + (j.error || r.status)); return; }
       Admin.msg((m.shiny ? '★' : '') + m.name + ' Lv.' + lv + (gift.items.DYNAMAXBAND ? ' + 다이맥스 밴드' : '') + ' → ' + j.to + ' 선물함에 넣었습니다');
