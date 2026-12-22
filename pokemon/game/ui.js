@@ -972,7 +972,8 @@ class EvolutionScene extends Win {
 
 // ---------------- 상점 ----------------
 class ShopScreen extends Win {
-  constructor(stock) { super(); this.stock = stock; this.i = 0; this.top = 0; this.busy = false; this.msg = '무엇을 사시겠어요?'; }
+  // 가방 주머니 순서로 묶어서 보여 줌: 볼 → 회복약 → 도구(스프레이·진화의 돌 등) → 기술머신 → 중요한 물건 (회원 건의, 같은 종류 안에서는 원래 순서)
+  constructor(stock) { super(); const O = { 3: 0, 2: 1, 1: 2, 4: 3, 8: 4 }; this.stock = [...stock].sort((x, y) => O[pocketOf(x)] - O[pocketOf(y)]); this.i = 0; this.top = 0; this.busy = false; this.msg = '무엇을 사시겠어요?'; }
   update() {
     if (this.busy) return;
     const n = this.stock.length + 1;
