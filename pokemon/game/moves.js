@@ -691,6 +691,7 @@ Object.assign(Battle.prototype, {
         if (d === 'FLYING' && type === 'GROUND' && (this.grounded(c.t) || c.f === 'HitsTargetInSkyGroundsTarget')) x = 1;
       }
       if (c.f === 'HitsTargetInSkyGroundsTarget' && d === 'FLYING' && type === 'GROUND') x = 1;
+      if (d === 'FLYING' && x === 2 && this.weather && this.weather.type === 'HWIND') x = 1;   // 델타스트림 난기류: 비행 타입의 약점을 없앰
       m *= x;
     }
     if (type === 'GROUND' && m > 0 && !this.grounded(c.t) && c.f !== 'HitsTargetInSkyGroundsTarget' && this.ab(c.t) !== 'LEVITATE') m = 0;   // 전자부유·텔레키네시스·풍선

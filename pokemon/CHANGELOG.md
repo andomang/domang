@@ -3,6 +3,13 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.15.1 — 2026-12-22
+
+- 메가진화 직후 등장 특성 발동 (gimmick.js `applyGimmick` → `abilityEntry`): 메가리자몽Y 가뭄, 메가썬더볼트 위협, 메가갸라도스·메가전룡 틀깨기 등이 교체하지 않아도 바로 발동 (회원 건의)
+- 트레이스 새로 구현 (ability.js): 상대 특성을 복사하고 복사한 특성의 등장 효과도 발동, 복사 못 하는 특성 목록 포함
+- 델타스트림 새로 구현: 날씨 `HWIND`(계속 유지, 보통 날씨로 못 덮음), 비행 타입 약점 배율을 1배로 (moves.js `effOf`)
+- 특성 알림 `[이름의 특성]` 이 트레이스·스킬스왑으로 바뀐 특성 이름을 보여 줌
+
 ## 2.15.0 — 2026-12-22
 
 - 건의 답장 받기 (server.js `Server.claimBugReplies`): 30초 주기 확인(`/api/astera/poll`)의 `replies` 가 있으면 `/api/astera/bugs/replies/claim` 으로 받아, 맵에서 쉬고 있을 때 대화창으로 수정·보류·거절 답장을 보여 줌 (보낸 글 앞 16자 함께)

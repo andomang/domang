@@ -35,15 +35,25 @@ Object.assign(Battle.prototype, {
   // 지금 특성: 위액·특성없애기류(v.abilNull)면 없음, 스킬스왑·동료만들기 등으로 바뀌었으면 그 특성(v.abil)
   ab(b) { return b && b.mon && !b.mon.fainted && !(b.v && b.v.abilNull) ? ((b.v && b.v.abil) || b.mon.ability) : null; },
   async abPop(b, extra) {
-    const t = '[' + b.name + '의 ' + abilityName(b.mon.ability) + ']' + (extra ? ' ' + extra : '');
+    const t = '[' + b.name + '의 ' + abilityName(this.ab(b) || b.mon.ability) + ']' + (extra ? ' ' + extra : '');
     await this.say(t, !!extra);
   },
   async abilityEntry(side) {
     const b = this[side], o = this[side === 'p' ? 'f' : 'p'], a = this.ab(b);
     if (!a) return;
     if (a === 'INTIMIDATE' && o && !o.mon.fainted) { await this.abPop(b); this._actor = b; await this.changeStages(o, ['atk'], -1, false); this._actor = null; }
-    const wx = { DRIZZLE: 'RAIN', DROUGHT: 'SUN', SANDSTREAM: 'SAND', SNOWWARNING: 'SNOW', ORICHALCUMPULSE: 'SUN' }[a];
-    if (wx && !(this.weather && this.weather.type === wx)) { await this.abPop(b); await this.setWeather(wx); }
+    // 트레이스(메가후딘 등): 상대 특성을 복사하고, 복사한 특성의 등장 효과(위협·날씨 등)도 바로 발동
+    if (a === 'TRACE') {
+      const ta = o && this.ab(o);
+      if (ta && !['TRACE', 'MULTITYPE', 'STANCECHANGE', 'SCHOOLING', 'COMATOSE', 'SHIELDSDOWN', 'DISGUISE', 'RKSSYSTEM', 'BATTLEBOND', 'POWERCONSTRUCT', 'ICEFACE', 'ZEROTOHERO', 'COMMANDER', 'PROTOSYNTHESIS', 'QUARKDRIVE', 'FLOWERGIFT', 'ILLUSION', 'IMPOSTER', 'RECEIVER', 'POWEROFALCHEMY', 'WONDERGUARD'].includes(ta)) {
+        b.v.abil = ta;
+        await this.say('[' + b.name + '의 ' + abilityName('TRACE') + '] ' + J.iga(o.name) + ' 가진 ' + J.eulreul(abilityName(ta)) + ' 트레이스했다!');
+        return this.abilityEntry(side);
+      }
+      return;
+    }
+    const wx = { DRIZZLE: 'RAIN', DROUGHT: 'SUN', SANDSTREAM: 'SAND', SNOWWARNING: 'SNOW', ORICHALCUMPULSE: 'SUN', DELTASTREAM: 'HWIND' }[a];
+    if (wx && !(this.weather && this.weather.type === wx)) { await this.abPop(b); await this.setWeather(wx, wx === 'HWIND' ? 99 : 5); }   // 델타스트림(메가레쿠쟈)은 원시회귀 날씨처럼 계속
     if (a === 'PRESSURE') await this.abPop(b, J.eunneun(b.name) + ' 프레셔를 발산하고 있다!');
     if (a === 'UNNERVE') await this.abPop(b, '상대는 긴장해서 나무열매를 먹을 수 없게 되었다!');
     if (a === 'MOLDBREAKER' || a === 'TERAVOLT' || a === 'TURBOBLAZE') await this.abPop(b, J.eunneun(b.name) + ' 틀을 깨는 힘을 지녔다!');

@@ -15,7 +15,7 @@ const MAX_EFFECT = {
   MAXWYRMWIND: ['foe', ['atk'], -1], MAXDARKNESS: ['foe', ['spd'], -1], MAXFLARE: ['weather', 'SUN'], MAXGEYSER: ['weather', 'RAIN'],
   MAXROCKFALL: ['weather', 'SAND'], MAXHAILSTORM: ['weather', 'HAIL'], MAXOVERGROWTH: ['terrain', 'GRASSY'], MAXLIGHTNING: ['terrain', 'ELECTRIC'], MAXMINDSTORM: ['terrain', 'PSYCHIC'], MAXSTARFALL: ['terrain', 'MISTY']   // 원작: 다이그래스·다이썬더·다이사이코·다이페어리는 필드를 깖
 };
-const WEATHER_NAME = { SUN: '햇살이 강해졌다!', RAIN: '비가 내리기 시작했다!', SAND: '모래바람이 불기 시작했다!', HAIL: '싸라기눈이 내리기 시작했다!', SNOW: '눈이 내리기 시작했다!', HSUN: '햇살이 아주 강해졌다!', HRAIN: '강한 비가 내리기 시작했다!' };
+const WEATHER_NAME = { SUN: '햇살이 강해졌다!', RAIN: '비가 내리기 시작했다!', SAND: '모래바람이 불기 시작했다!', HAIL: '싸라기눈이 내리기 시작했다!', SNOW: '눈이 내리기 시작했다!', HSUN: '햇살이 아주 강해졌다!', HRAIN: '강한 비가 내리기 시작했다!', HWIND: '수수께끼의 난기류가 비행 포켓몬을 지키고 있다!' };
 const WEATHER_END = { SUN: '햇살이 약해졌다.', RAIN: '비가 그쳤다.', SAND: '모래바람이 가라앉았다.', HAIL: '싸라기눈이 그쳤다.', SNOW: '눈이 그쳤다.' };
 const WEATHER_IMG = { RAIN: 'rain_1', HRAIN: 'rain_2', SAND: 'sandstorm_1', HAIL: 'hail_1', SNOW: 'hail_1' };
 
@@ -95,6 +95,7 @@ Object.assign(Battle.prototype, {
       m.setForm(key); s.flash = false;
       this.disp[side].hp = m.hp; Audio2.cry(key);
       await this.say(J.eunneun(SPECIES[m.origSpecies].name) + ' ' + J.ro(SPECIES[key].fname || ('메가' + SPECIES[key].name)) + ' 메가진화했다!');
+      await this.abilityEntry(side);   // 메가진화로 바뀐 특성(메가리자몽Y 가뭄, 메가썬더볼트 위협 등)을 바로 발동 — 원래는 나올 때만 확인해서 안 켜졌음
     } else if (g === 'dyna') {
       await this.say(m.name + ', 돌아와!', false);
       await this.recall(side);
@@ -128,9 +129,9 @@ Object.assign(Battle.prototype, {
     if (!m.fainted) await this.say(m.name + '의 다이맥스가 끝났다!');
   },
   async setWeather(w, turns = 5) {
-    if (this.weather && (this.weather.type === 'HSUN' || this.weather.type === 'HRAIN') && !w.startsWith('H')) return;
+    if (this.weather && /^H/.test(this.weather.type) && !w.startsWith('H')) return;   // 아주 강한 햇살·강한 비·난기류(델타스트림)는 보통 날씨로 못 덮음
     this.weather = { type: w, turns };
-    await this.playCommonAnim({ SUN: 'Sun', RAIN: 'Rain', SAND: 'Sandstorm', HAIL: 'Hail', SNOW: 'Snow', HSUN: 'HarshSun', HRAIN: 'HeavyRain' }[w], 'p');
+    await this.playCommonAnim({ SUN: 'Sun', RAIN: 'Rain', SAND: 'Sandstorm', HAIL: 'Hail', SNOW: 'Snow', HSUN: 'HarshSun', HRAIN: 'HeavyRain', HWIND: 'StrongWinds' }[w], 'p');
     await this.say(WEATHER_NAME[w]);
   },
   weatherMod(type) {
