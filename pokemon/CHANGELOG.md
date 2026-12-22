@@ -3,6 +3,10 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.15.0 — 2026-12-22
+
+- 건의 답장 받기 (server.js `Server.claimBugReplies`): 30초 주기 확인(`/api/astera/poll`)의 `replies` 가 있으면 `/api/astera/bugs/replies/claim` 으로 받아, 맵에서 쉬고 있을 때 대화창으로 수정·보류·거절 답장을 보여 줌 (보낸 글 앞 16자 함께)
+
 ## 2.14.5 — 2026-12-22
 
 - 모바일(body.mobile)에서 #screen box-shadow 끔 (Safari 합성 부담)

@@ -14,6 +14,7 @@ https://domang.org/notes/account-mail-domang
 https://domang.org/notes/account-settings
 https://domang.org/notes/astera-autosave
 https://domang.org/notes/astera-box-seven
+https://domang.org/notes/astera-bug-replies
 https://domang.org/notes/astera-bug-report
 https://domang.org/notes/astera-catch-rate
 https://domang.org/notes/astera-evolution-ground

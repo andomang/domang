@@ -248,7 +248,10 @@ _ = Task.Run(async () =>
                     place      VARCHAR(200)  NOT NULL DEFAULT '',
                     agent      VARCHAR(200)  NOT NULL DEFAULT '',
                     created_at TIMESTAMP     NOT NULL DEFAULT NOW()
-                )");
+                );
+                -- 관리자 답장: fixed(수정)·hold(보류)·reject(거절). 답장이 정해지면 관리자 목록에서 빠지고, 회원 게임에 한 번 알린 뒤 지움
+                ALTER TABLE astera_bugs ADD COLUMN IF NOT EXISTS reply VARCHAR(10) NULL;
+                ALTER TABLE astera_bugs ADD COLUMN IF NOT EXISTS replied_at TIMESTAMP NULL");
             Console.WriteLine("[Pokemon] 아스테라 데이터 테이블 준비 완료");
             return;
         }
@@ -898,13 +901,15 @@ app.MapGet("/api/astera/poll", (HttpContext ctx, DbService db) =>
         SELECT
           (SELECT data->>'ts' FROM astera_data WHERE userid = @uid AND kind = 'adminedit') AS ts,
           (SELECT COALESCE(jsonb_array_length(data->'list'), 0) FROM astera_data WHERE userid = @uid AND kind = @gk) AS gifts,
-          (SELECT count(*) FROM astera_parcels p WHERE " + parcelAvailableSql + @") AS parcels",
+          (SELECT count(*) FROM astera_parcels p WHERE " + parcelAvailableSql + @") AS parcels,
+          (SELECT count(*) FROM astera_bugs WHERE userid = @uid AND reply IS NOT NULL) AS replies",
         new { uid, season = AsteraSeason(ctx), gk = AsteraGiftKind(AsteraSeason(ctx)) });
     return Results.Json(new
     {
         ts = long.TryParse((string?)r.ts, out var v) ? v : 0,
         gifts = r.gifts == null ? 0 : (int)r.gifts,
-        parcels = (long)r.parcels
+        parcels = (long)r.parcels,
+        replies = (long)r.replies   // 받을 건의 답장 수
     });
 });
 
@@ -1038,8 +1043,10 @@ app.MapPost("/api/astera/bugs", async (HttpContext ctx, DbService db) =>
     string agent = ctx.Request.Headers.UserAgent.ToString();
     if (agent.Length > 200) agent = agent[..200];
     using var conn = db.OpenConnection();
+    // 답장을 정했는데 30일 동안 접속하지 않아 못 받은 회원의 답장은 지움 (쌓이지 않게)
+    Dapper.SqlMapper.Execute(conn, "DELETE FROM astera_bugs WHERE reply IS NOT NULL AND replied_at < NOW() - INTERVAL '30 days'");
     // 장난으로 마구 보내도 저장 공간이 늘지 않게, 확인 안 한 건의는 300개까지만
-    if (Dapper.SqlMapper.ExecuteScalar<long>(conn, "SELECT count(*) FROM astera_bugs") >= 300)
+    if (Dapper.SqlMapper.ExecuteScalar<long>(conn, "SELECT count(*) FROM astera_bugs WHERE reply IS NULL") >= 300)
         return Results.Json(new { ok = false, error = "건의함이 가득 찼습니다. 잠시 후 다시 보내 주세요." });
     Dapper.SqlMapper.Execute(conn, "INSERT INTO astera_bugs (userid, message, place, agent) VALUES (@uid, @message, @place, @agent)",
         new { uid = ctx.Session.GetString("UserID"), message, place, agent });
@@ -1053,7 +1060,7 @@ app.MapGet("/api/astera/admin/bugs", (HttpContext ctx, DbService db) =>
     if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
     ctx.Response.Headers.CacheControl = "no-store";
     using var conn = db.OpenConnection();
-    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, " + EpochMs("created_at") + " AS created_ms FROM astera_bugs ORDER BY id");
+    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, " + EpochMs("created_at") + " AS created_ms FROM astera_bugs WHERE reply IS NULL ORDER BY id");   // 답장을 정한 건의는 빼고
     return Results.Json(rows.Select(r => new { id = (int)r.id, userId = (string?)r.userid, message = (string)r.message, place = (string)r.place, agent = (string)r.agent, createdAt = (long)r.created_ms }));
 });
 // 관리자: 확인 = 완전히 지움 (보관하지 않음)
@@ -1065,6 +1072,28 @@ app.MapDelete("/api/astera/admin/bugs/{id:int}", (int id, HttpContext ctx, DbSer
     using var conn = db.OpenConnection();
     Dapper.SqlMapper.Execute(conn, "DELETE FROM astera_bugs WHERE id = @id", new { id });
     return Results.Json(new { ok = true });
+});
+// 관리자: 답장 정하기 (fixed 수정·hold 보류·reject 거절) → 보낸 회원의 게임이 30초 확인 때 받아서 알림으로 보여 줌
+//   비회원 건의(userid 없음)는 받을 사람이 없어서 답장 불가 → 확인(지우기)만
+app.MapPost("/api/astera/admin/bugs/{id:int}/reply/{kind}", (int id, string kind, HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    if (kind is not ("fixed" or "hold" or "reject")) return Results.BadRequest();
+    using var conn = db.OpenConnection();
+    int n = Dapper.SqlMapper.Execute(conn, "UPDATE astera_bugs SET reply = @kind, replied_at = NOW() WHERE id = @id AND userid IS NOT NULL AND reply IS NULL", new { id, kind });
+    return Results.Json(new { ok = n > 0 });
+});
+// 내 건의 답장 받기: 한 번만 받도록 지우면서 돌려줌 (게임이 30초 확인에서 답장이 있을 때만 부름)
+app.MapPost("/api/astera/bugs/replies/claim", (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    ctx.Response.Headers.CacheControl = "no-store";
+    using var conn = db.OpenConnection();
+    var rows = Dapper.SqlMapper.Query(conn, "DELETE FROM astera_bugs WHERE userid = @uid AND reply IS NOT NULL RETURNING reply, message", new { uid });
+    return Results.Json(rows.Select(r => new { reply = (string)r.reply, message = (string)r.message }));
 });
 
 // 내 선물 받기: 선물함을 비우면서 내용을 돌려줌 (한 번만 받도록 DELETE ... RETURNING)

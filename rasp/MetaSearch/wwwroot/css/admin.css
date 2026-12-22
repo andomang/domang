@@ -176,3 +176,4 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; font-varian
 .bug-ua { font-size: 11.5px; color: var(--ink-3); word-break: break-all; }
 .bug button { justify-self: end; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .bug button:hover { border-color: var(--ink); }
+.bug-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }   /* 수정·보류·거절·확인 버튼 한 줄 */

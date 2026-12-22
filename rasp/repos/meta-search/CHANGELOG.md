@@ -2,6 +2,11 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.17.0 — 2026-12-22
+
+- 아스테라 건의 답장: `astera_bugs` 에 `reply`(fixed·hold·reject)·`replied_at` 추가. `POST /api/astera/admin/bugs/{id}/reply/{kind}` (관리자, 회원 건의만), `POST /api/astera/bugs/replies/claim` (본인 답장을 DELETE … RETURNING 으로 한 번만), `/api/astera/poll` 에 `replies` 수. 관리자 목록은 답장 안 정한 건의만, 300개 상한도 그 기준. 30일 지난 못 받은 답장은 건의가 들어올 때 지움
+- 관리자 건의 목록(`admin.js`): 회원 건의에 수정·보류·거절 버튼
+
 ## 2.16.0 — 2026-12-21
 
 - 포켓몬스터 아스테라 함께 레이드 서버 (`AsteraRaid.cs`): `GET /api/astera/raid` 이번 주 현황, `POST /hit` 한 판 결과(1~100, 회원만, 45초 간격·주 40판 상한을 한 SQL 문으로 검사), `POST /claim` 목표를 채운 주의 참여자 보상 1번. 주 번호는 한국 시각 월요일 기준

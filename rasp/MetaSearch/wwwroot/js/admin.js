@@ -326,7 +326,20 @@
                             .then(function (r) { if (!r.ok) throw 0; loadBugs(); })
                             .catch(function () { ok.disabled = false; alert('지우지 못했습니다.'); });
                     });
-                    row.appendChild(meta); row.appendChild(msg); row.appendChild(ua); row.appendChild(ok);
+                    // 회원 건의만 답장 가능: 누르면 보낸 회원 게임에 알림이 가고 목록에서 빠짐 (비회원은 받을 사람이 없음)
+                    var btns = document.createElement('div'); btns.className = 'bug-btns';
+                    if (b.userId) [['fixed', '수정'], ['hold', '보류'], ['reject', '거절']].forEach(function (k) {
+                        var rb = document.createElement('button'); rb.type = 'button'; rb.textContent = k[1];
+                        rb.addEventListener('click', function () {
+                            rb.disabled = true;
+                            fetch('/api/astera/admin/bugs/' + b.id + '/reply/' + k[0], { method: 'POST', credentials: 'same-origin' })
+                                .then(function (r) { if (!r.ok) throw 0; loadBugs(); })
+                                .catch(function () { rb.disabled = false; alert('답장을 정하지 못했습니다.'); });
+                        });
+                        btns.appendChild(rb);
+                    });
+                    btns.appendChild(ok);
+                    row.appendChild(meta); row.appendChild(msg); row.appendChild(ua); row.appendChild(btns);
                     box.appendChild(row);
                 });
             })

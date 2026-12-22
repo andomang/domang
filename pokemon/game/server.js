@@ -235,6 +235,30 @@ if (Server.enabled) {
     } catch (e) { console.warn('[선물] 받기 실패', e); }
     finally { this._claiming = false; }
   };
+  // ── 내가 보낸 건의에 관리자가 답장(수정·보류·거절)했으면 받아서 대화창으로 알림 ──
+  //   선물과 같이, 맵에서 아무것도 안 하고 있을 때만 (전투·대화 중이면 다음 확인 때)
+  Server.claimBugReplies = async function () {
+    if (!Account.user || this._replying) return;
+    const w = Game.world;
+    if (!w || Game.scene !== w || w.busy || Game.ui.length) return;
+    this._replying = true;
+    try {
+      const r = await this.api('/api/astera/bugs/replies/claim', { method: 'POST' });
+      if (!r.ok) return;
+      const list = (await r.json()) || [];
+      const TXT = {
+        fixed: '가 반영되었어요! 저장 후 새로고침하면 바뀐 게임으로 플레이할 수 있어요.',
+        hold: '는 검토 후 보류되었어요. 나중에 다시 살펴볼게요.',
+        reject: '는 이번에는 반영하기 어려워요. 의견 고마워요!'
+      };
+      const lines = list.filter(x => TXT[x.reply]).map(x => {
+        const m = String(x.message || '').replace(/\s+/g, ' ');
+        return '보내 주신 건의(「' + (m.length > 16 ? m.slice(0, 16) + '…' : m) + '」)' + TXT[x.reply];
+      });
+      if (lines.length) w.runScript(async () => { SE.ok(); await say(['관리자에게서 건의 답장이 도착했다!', ...lines]); });
+    } catch (e) { console.warn('[건의 답장] 받기 실패', e); }
+    finally { this._replying = false; }
+  };
   // ── 관리자가 내 기록을 고쳤는지 확인 ──
   //   /pokeadmin 에서 수정하면 서버에 수정 시각이 남음. 플레이 중에 이 시각이 바뀌면
   //   이 브라우저의 (수정 전) 기록을 서버에 올리지 않고, 수정본을 받아 다시 시작 → 관리자 수정이 덮어써지지 않음
@@ -293,6 +317,7 @@ if (Server.enabled) {
       const j = await r.json();
       await this.checkAdminEdit(j.ts || 0);
       if (j.gifts > 0) await this.claimGifts();
+      if (j.replies > 0) await this.claimBugReplies();
       if (window.Parcels) {
         Parcels.waiting = j.parcels || 0;
         const w = Game.world, c = w && w.key === 'PC' && w.chars.find(x => x.id === 'parcel_man');
