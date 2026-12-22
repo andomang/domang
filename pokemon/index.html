@@ -84,6 +84,7 @@
     #screen, #touch { touch-action: none; }
     body.mobile { padding-right: 0; align-items: flex-start; padding-top: 8px; }
     body.mobile #hint { display: none; }
+    body.mobile #screen { box-shadow: none; }   /* 휴대폰에선 화면이 폭을 채워 빛 번짐이 안 보이고, Safari 는 매 프레임 다시 그려 부담만 됨 */
     body.mobile #side { display: none; width: min(340px, 92vw); z-index: 15; box-shadow: -6px 0 20px rgba(0,0,0,.6); }
     body.mobile.show-side #side { display: block; }
     /* 설정 패널 닫기: 모바일에서만, 스크롤해도 맨 위에 붙어 있음 */

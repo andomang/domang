@@ -72,11 +72,23 @@ const Game = {
     this.flashA = 0;
   },
   speed: 1, acc: 0,
+  perf: { t0: 0, f: 0, h: 0, last: null },
+  // 건의하기에 붙일 성능 글: 지난 1분 기록 (1분이 안 됐으면 지금까지)
+  perfText() {
+    const P = this.perf, s = (performance.now() - P.t0) / 1000;
+    const [fps, h] = P.last || [s > 1 ? Math.round(P.f / s) : 0, P.h];
+    return fps + 'fps · 끊김 ' + h + '회';
+  },
   async frame(now) {
     requestAnimationFrame(t => this.frame(t));
     // 이전 프레임의 스텝을 아직 처리 중이면 이번 프레임은 시간만 쌓고 넘어감 (겹쳐 돌지 않게)
-    const dt = Math.min(100, now - (this.lastT || now));
+    const raw = now - (this.lastT || now), dt = Math.min(100, raw);
     this.lastT = now;
+    // 성능 기록: 1분마다 평균 fps 와 끊김(한 프레임 50ms 넘음) 횟수를 남겨 건의하기에 같이 보냄 (렉 건의 원인 찾기용)
+    //   탭을 내렸다 올린 것처럼 1초 넘게 멈춘 건 렉이 아니므로 그 분은 버리고 새로 셈
+    const P = this.perf;
+    if (raw > 1000) { P.t0 = now; P.f = 0; P.h = 0; }
+    else { P.f++; if (raw > 50) P.h++; if (now - P.t0 >= 60000) { P.last = [Math.round(P.f * 1000 / (now - P.t0)), P.h]; P.t0 = now; P.f = 0; P.h = 0; } }
     this.acc += dt * this.speed;
     if (this._stepping) return;
     this._stepping = true;

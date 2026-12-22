@@ -3,6 +3,11 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.14.5 — 2026-12-22
+
+- 모바일(body.mobile)에서 #screen box-shadow 끔 (Safari 합성 부담)
+- Game.perf: 1분 단위 평균 fps·끊김(프레임 50ms 초과) 횟수 기록, 1초 넘는 멈춤(탭 전환)은 버림. 건의하기 place 뒤에 Game.perfText() 붙여 보냄 (서버 변경 없음, 200자 제한 안)
+
 ## 2.14.4 — 2026-12-22
 
 - 상점(ShopScreen) 목록을 가방 주머니 순서(볼 → 회복약 → 도구 → 기술머신 → 중요한 물건)로 안정 정렬. 같은 주머니 안에서는 shopStock 순서 유지

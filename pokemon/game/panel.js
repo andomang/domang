@@ -231,7 +231,8 @@ const BugReport = {
     const $ = id => document.getElementById(id), msg = $('bug-msg').value.trim(), btn = $('bug-send');
     if (msg.length < 5) { $('bug-err').textContent = '내용을 5자 이상 적어 주세요.'; return; }
     btn.disabled = true; $('bug-err').textContent = '';
-    fetch('/api/astera/bugs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, place: Panel.status() }) })
+    // 위치 뒤에 성능 숫자(fps·끊김)도 붙여 보냄: 렉 건의 원인 찾기용 (main.js perfText)
+    fetch('/api/astera/bugs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, place: Panel.status() + ' · ' + Game.perfText() }) })
       .then(r => r.json())
       .then(d => { btn.disabled = false; if (d.ok) { this.close(); toast('건의를 보냈습니다. 고맙습니다!'); } else $('bug-err').textContent = d.error || '보내지 못했습니다.'; })
       .catch(() => { btn.disabled = false; $('bug-err').textContent = '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'; });
