@@ -222,7 +222,12 @@ const Audio2 = {
   },
   se(name, vol = 1, folder = 'SE') {
     if (!this.unlocked || this.seVol <= 0) return null;   // 효과음 0 이면 아예 재생하지 않음
-    const a = new Audio(assetURL('Audio/' + folder + '/' + name + (name.includes('.') ? '' : '.ogg')));
+    // 아이폰 Safari 는 Audio 를 새로 만들 때마다 잠깐 멈춤(렉 건의: 1분에 끊김 153회) → 자주 나는 기본 효과음(커서·부딪힘 등)은 하나 만들어 두고 처음부터 다시 재생
+    //   울음소리(Cries/…)·기술 효과음(SE/Anim)은 종류가 수백 개라 예전처럼 매번 새로 (모두 담아 두면 휴대폰 메모리 부담)
+    const url = assetURL('Audio/' + folder + '/' + name + (name.includes('.') ? '' : '.ogg'));
+    const reuse = folder === 'SE' && !name.includes('/');
+    const a = reuse ? (this.cache[name] || (this.cache[name] = new Audio(url))) : new Audio(url);
+    if (reuse) { a.currentTime = 0; a.playbackRate = 1; }
     a.volume = Math.min(1, this.seVol * vol);
     a.play().catch(() => { });
     return a;
