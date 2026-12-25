@@ -438,7 +438,7 @@ Object.assign(SCRIPTS, {
     Player.riftReturn = { map: 'S2_LEAGUE', x: w.player.x, y: w.player.y };
     Audio2.se('warp.mp3');
     await s2Warp(w, key, MAPS[key].spawn[0], MAPS[key].spawn[1]);
-    const here = LEGENDS.filter(l => l.map === key);
+    const here = LEGENDS.concat(S2_LEGENDS).filter(l => l.map === key);   // 시즌 2 전설(태고의 바다 가이오가·그란돈)도 함께 보여 줌
     await say('균열 지대 도착! 이곳의 전설: ' + here.map(l => (Flags.has('legend_' + l.id) ? '✓' : '') + SPECIES[l.sp].name).join(', '));
   },
   // 민가 사이드 퀘스트 (자료는 S2_QUESTS)
@@ -527,6 +527,9 @@ const S2_LEGENDS = [
   { sp: 'REGIROCK', lv: 50, map: 'S2_R9', cond: () => leadType('ROCK'), hint: '고대 비석: "바위의 마음을 가진 자가 선두에 설 때 거인은 깨어난다" (바위 타입을 선두로)' },
   { sp: 'REGISTEEL', lv: 55, map: 'S2_VICTORY', cond: () => leadType('STEEL'), hint: '고대 비석: "강철의 마음을 가진 자가 선두에 설 때 거인은 깨어난다" (강철 타입을 선두로)' },
   { sp: 'CELEBI', lv: 50, map: 'S2_MOSS', mythical: true, cond: () => true, hideIf: () => !Flags.has('s2_end_fix') },
+  // 시즌 2엔 시즌 1의 8·9번도로(가이오가·그란돈 자리)가 없어 균열 지대 태고의 바다로 (회원 건의: 레쿠쟈·테오키스 조건을 못 채움)
+  { sp: 'KYOGRE', lv: 70, map: 'RIFT_SEA', cond: () => true, hideIf: () => !Season.is2() || !Flags.has('s2_champion') },
+  { sp: 'GROUDON', lv: 70, map: 'RIFT_SEA', cond: () => true, hideIf: () => !Season.is2() || !Flags.has('s2_champion') },
   { sp: 'DIALGA', lv: 70, map: 'S2_LAKE', cond: () => true, hideIf: () => !Flags.has('s2_champion') || !!Player.caught.DIALGA },
   { sp: 'PALKIA', lv: 70, map: 'S2_LAKE', cond: () => true, hideIf: () => !Flags.has('s2_champion') },
   { sp: 'GIRATINA', lv: 72, map: 'S2_LAKE', cond: () => caughtAll('DIALGA', 'PALKIA'), hint: '호수 아래에서 뒤집힌 세계의 기운이 느껴진다... (디아루가·펄기아 포획)', hideIf: () => !Flags.has('s2_champion') },

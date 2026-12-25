@@ -3,6 +3,11 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.15.3 — 2026-12-25
+
+- 시즌 2 가이오가·그란돈 (s2/story_rest.js `S2_LEGENDS`): 시즌 1의 8·9번도로 자리는 시즌 2에서 갈 수 없어, 챔피언 후 `RIFT_SEA` 에 Lv.70으로 배치 (시즌 1에서는 숨김). 레쿠쟈(`caughtAll('KYOGRE','GROUDON')`)·테오키스 조건을 채울 수 있게 됨 (회원 건의)
+- 균열 관측원 도착 안내가 `LEGENDS` 와 `S2_LEGENDS` 를 함께 보여 줌 (태고의 바다가 빈칸으로 나오던 것)
+
 ## 2.15.2 — 2026-12-22
 
 - 기본 효과음 재사용 (core.js `Audio2.se`): `SE` 폴더의 기본 효과음은 `Audio2.cache` 에 하나씩 만들어 두고 `currentTime = 0` 으로 다시 재생. 울음소리·기술 효과음은 종류가 많아 예전처럼 매번 새로 만듦. 아이폰 Safari 가 `new Audio()` 때마다 잠깐 멈추는 것으로 의심 (건의: iPhone 16, 51fps · 끊김 153회/분)
