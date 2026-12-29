@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @model PortfolioModel
 @{
     Layout = null;
@@ -457,12 +457,16 @@
             </section>
 
             <!-- 개발 노트: 최신 글 4편 (글은 Notes 폴더, /notes 에서 전체 보기) -->
-            @if (MetaSearch.Pages.NoteStore.All.Count > 0)
+            @{
+                // 메인에는 domang.org 글만 (아스테라 게임 글은 게임 주소 노트로 옮김 — 개수·최신 글에 섞이지 않게)
+                var siteNotes = MetaSearch.Pages.NoteStore.All.Where(x => !MetaSearch.Services.SiteHosts.IsAsteraNote(x.Slug)).ToList();
+            }
+            @if (siteNotes.Count > 0)
             {
                 <section class="notes" aria-labelledby="notesTitle">
-                    <div class="notes-head"><h2 id="notesTitle">개발 노트</h2><a href="/notes">전체 글 @(MetaSearch.Pages.NoteStore.All.Count)편 보기</a></div>
+                    <div class="notes-head"><h2 id="notesTitle">개발 노트</h2><a href="/notes">전체 글 @(siteNotes.Count)편 보기</a></div>
                     <ol>
-                        @foreach (var x in MetaSearch.Pages.NoteStore.All.Take(4))
+                        @foreach (var x in siteNotes.Take(4))
                         {
                             <li><a href="/notes/@x.Slug"><time datetime="@x.Date.ToString("yyyy-MM-dd")">@x.Date.ToString("yyyy.MM.dd")</time><b>@x.Title</b><span>@x.Summary</span></a></li>
                         }

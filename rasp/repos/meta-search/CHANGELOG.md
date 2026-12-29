@@ -2,6 +2,10 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.19.1 — 2026-12-29
+
+- 메인(Portfolio.cshtml) 개발 노트 칸: 글 수·최신 4편을 `SiteHosts.IsAsteraNote` 가 아닌 글만으로 (아스테라 글 41편이 섞여 85편으로 나오던 것)
+
 ## 2.19.0 — 2026-12-29
 
 - 관리자 문의 목록: `GET /api/admin/contacts` (최근 300개, `site_contacts` 표가 아직 없으면 빈 목록), `DELETE /api/admin/contacts/{id}`. 관리자 페이지 `#contacts` 메뉴 (admin.js `loadContacts`, 지우기 전 확인 창)
