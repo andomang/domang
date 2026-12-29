@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     var $ = function (id) { return document.getElementById(id); };
-    var PANES = ['members', 'connections', 'stats', 'usage', 'ratings', 'drive', 'poke'];
+    var PANES = ['members', 'connections', 'stats', 'usage', 'ratings', 'contacts', 'drive', 'poke'];
     var loaded = {};
 
     // ── 작은 도구들 ──
@@ -303,6 +303,40 @@
         }).catch(dfail);
     }
 
+    // ═══ 사이트 문의 (/contact) — 건의 목록과 같은 모양. '확인'을 누르면 서버에서 지움 ═══
+    var CONTACT_KIND = { bug: '버그 제보', idea: '기능 제안', biz: '제휴·광고', etc: '기타' };
+    function loadContacts() {
+        var box = $('contactList');
+        fetch('/api/admin/contacts', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (list) {
+                $('contactCount').textContent = list.length ? list.length + '건' : '';
+                box.innerHTML = '';
+                if (!list.length) { box.innerHTML = '<div class="empty">새 문의가 없습니다.</div>'; return; }
+                list.forEach(function (c) {
+                    // 방문자가 쓴 글은 textContent 로만 넣음 (HTML 로 해석하지 않음)
+                    var row = document.createElement('div'); row.className = 'bug';
+                    var meta = document.createElement('div'); meta.className = 'bug-meta';
+                    meta.textContent = new Date(c.createdAt).toLocaleString('ko-KR') + ' · ' + (CONTACT_KIND[c.kind] || c.kind) + ' · ' + (c.userId || '비회원');
+                    var msg = document.createElement('p'); msg.className = 'bug-msg'; msg.textContent = c.message;
+                    var rep = document.createElement('div'); rep.className = 'bug-ua'; rep.textContent = '답장받을 곳: ' + (c.reply || '없음');
+                    var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = '확인 (지우기)';
+                    ok.addEventListener('click', function () {
+                        if (!confirm('이 문의를 지울까요? 지우면 되돌릴 수 없습니다.')) return;
+                        ok.disabled = true;
+                        fetch('/api/admin/contacts/' + c.id, { method: 'DELETE', credentials: 'same-origin' })
+                            .then(function (r) { if (!r.ok) throw 0; loadContacts(); })
+                            .catch(function () { ok.disabled = false; alert('지우지 못했습니다.'); });
+                    });
+                    var btns = document.createElement('div'); btns.className = 'bug-btns'; btns.appendChild(ok);
+                    row.appendChild(meta); row.appendChild(msg); row.appendChild(rep); row.appendChild(btns);
+                    box.appendChild(row);
+                });
+            })
+            .catch(function () { box.innerHTML = '<div class="empty">문의를 불러오지 못했습니다.</div>'; });
+    }
+    $('contactReload').addEventListener('click', loadContacts);
+
     // ═══ 아스테라 버그 건의 — '확인'을 누르면 서버에서 지움 (보관하지 않음) ═══
     function loadBugs() {
         var box = $('bugList');
@@ -359,6 +393,6 @@
             .catch(function () { $('pokeLoading').textContent = '게임 데이터를 불러오지 못했습니다. 새로고침해 주세요.'; });
     }
 
-    var LOADERS = { members: loadMembers, connections: loadConnections, stats: loadStats, usage: loadUsage, ratings: loadRatings, drive: loadDrive, poke: loadPoke };
+    var LOADERS = { members: loadMembers, connections: loadConnections, stats: loadStats, usage: loadUsage, ratings: loadRatings, contacts: loadContacts, drive: loadDrive, poke: loadPoke };
     show();
 })();

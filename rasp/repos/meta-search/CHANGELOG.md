@@ -2,6 +2,10 @@
 
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조 변경 `1.x.x`
 
+## 2.19.0 — 2026-12-29
+
+- 관리자 문의 목록: `GET /api/admin/contacts` (최근 300개, `site_contacts` 표가 아직 없으면 빈 목록), `DELETE /api/admin/contacts/{id}`. 관리자 페이지 `#contacts` 메뉴 (admin.js `loadContacts`, 지우기 전 확인 창)
+
 ## 2.18.0 — 2026-12-29
 
 - 개발 노트를 주소별로 나눔 (Pages/Notes.cshtml.cs `SiteHosts.IsAsteraNote`): 이름이 `astera-` 로 시작하는 글은 게임 주소(astera.domang.org/notes)에서만, 나머지는 domang.org 에서만 보임. 다른 주소의 글로 들어오면 그 주소로 301. 게임 주소 노트 화면에는 광고 자리 없음

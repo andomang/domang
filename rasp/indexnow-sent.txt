@@ -12,6 +12,7 @@ https://domang.org/notes
 https://domang.org/notes/3d-printed-server-tower
 https://domang.org/notes/account-mail-domang
 https://domang.org/notes/account-settings
+https://domang.org/notes/admin-contact-list
 https://domang.org/notes/admin-time-kst
 https://domang.org/notes/ads-review-site-split
 https://domang.org/notes/ai-fallback-model

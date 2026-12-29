@@ -1063,6 +1063,29 @@ app.MapGet("/api/astera/admin/bugs", (HttpContext ctx, DbService db) =>
     var rows = Dapper.SqlMapper.Query(conn, "SELECT id, userid, message, place, agent, " + EpochMs("created_at") + " AS created_ms FROM astera_bugs WHERE reply IS NULL ORDER BY id");   // 답장을 정한 건의는 빼고
     return Results.Json(rows.Select(r => new { id = (int)r.id, userId = (string?)r.userid, message = (string)r.message, place = (string)r.place, agent = (string)r.agent, createdAt = (long)r.created_ms }));
 });
+// 관리자: 사이트 문의(/contact) 목록 (최근 것부터) — 텔레그램 알림은 600자까지라 전체 내용은 여기서 봄
+app.MapGet("/api/admin/contacts", (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    ctx.Response.Headers.CacheControl = "no-store";
+    using var conn = db.OpenConnection();
+    // 표는 Contact 페이지가 첫 문의 때 만듦 → 아직 없으면 빈 목록
+    if (Dapper.SqlMapper.ExecuteScalar<string?>(conn, "SELECT to_regclass('site_contacts')::text") == null) return Results.Json(Array.Empty<object>());
+    var rows = Dapper.SqlMapper.Query(conn, "SELECT id, kind, reply, message, userid, " + EpochMs("created_at") + " AS created_ms FROM site_contacts ORDER BY id DESC LIMIT 300");
+    return Results.Json(rows.Select(r => new { id = (int)r.id, kind = (string)r.kind, reply = (string?)r.reply, message = (string)r.message, userId = (string?)r.userid, createdAt = (long)r.created_ms }));
+});
+// 관리자: 문의 지우기 (확인 = 완전히 지움)
+app.MapDelete("/api/admin/contacts/{id:int}", (int id, HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    using var conn = db.OpenConnection();
+    Dapper.SqlMapper.Execute(conn, "DELETE FROM site_contacts WHERE id = @id", new { id });
+    return Results.Json(new { ok = true });
+});
 // 관리자: 확인 = 완전히 지움 (보관하지 않음)
 app.MapDelete("/api/astera/admin/bugs/{id:int}", (int id, HttpContext ctx, DbService db) =>
 {
