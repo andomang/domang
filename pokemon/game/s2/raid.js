@@ -5,11 +5,13 @@
 //        시즌 1 엔딩 보상권(s1raid)이 있으면 처음 잡을 때 이로치·6V 확정 (잡아야 보상권이 쓰임)
 //     2) 함께 레이드 (회원): 모든 회원이 같은 보스의 체력을 나눠 깎음. 한 판에 깎은 비율(0~100)을 서버에 보냄
 //        다 함께 목표(RAID_GOAL)를 채우면 한 번이라도 참여한 사람은 보상 1번 (서버가 중복 수령을 막음)
+//        한 사람은 한 주에 RAID_MY_CAP 까지만 쌓음 → 여러 명이 참여해야 목표가 참
 //   * 주 번호는 서버(AsteraRaid.cs)와 같은 계산: 2024-01-01(월) 0시 KST 부터 지난 주 수
 // ============================================================
 'use strict';
 
-const RAID_GOAL = 1000;   // 서버 AsteraRaid.Goal 과 같아야 함 (화면 표시용)
+const RAID_GOAL = 600;    // 서버 AsteraRaid.Goal 과 같아야 함 (화면 표시용)
+const RAID_MY_CAP = 200;  // 서버 AsteraRaid.MaxDmgPerWeek 과 같아야 함: 한 사람이 한 주에 쌓을 수 있는 양 (혼자 다 채우지 못하게)
 // 돌아가며 나오는 보스. type: dyna(다이맥스, gmax 가능하면 거다이맥스) / tera(테라스탈 타입)
 const S2_RAID_BOSSES = [
   { sp: 'CHARIZARD', type: 'dyna' }, { sp: 'TYRANITAR', type: 'tera', tera: 'ROCK' },
@@ -78,9 +80,11 @@ Object.assign(SCRIPTS, {
     let st = await s2RaidApi('');
     if (!st) { await say('지금은 함께 레이드 소식을 받을 수 없다...\n(인터넷 연결을 확인하고 다시 말을 걸어 주세요)'); return; }
     const b = s2RaidBoss(st.week, true), d = SPECIES[b.sp];
-    const line = s => '모두 함께 깎은 체력: ' + Math.min(s.total, s.goal) + ' / ' + s.goal + ' (참여 ' + s.players + '명)\n내가 깎은 체력: ' + (s.me ? s.me.dmg : 0);
+    const line = s => '모두 함께 깎은 체력: ' + Math.min(s.total, s.goal) + ' / ' + s.goal + ' (참여 ' + s.players + '명)\n내가 깎은 체력: ' + (s.me ? s.me.dmg : 0) + ' / ' + RAID_MY_CAP;
     if (st.total >= st.goal) { await say(['이번 주 함께 레이드의 ' + J.eunneun(d.name) + ' 모두의 힘으로 쓰러졌다!', line(st)]); await SCRIPTS.s2RaidClaim(st); return; }
-    await say(['함께 레이드: ' + (b.type === 'dyna' ? '거대한 ' : typeName(b.tera) + ' 테라스탈 ') + d.name + ' (Lv.' + b.lv + ')', line(st), '쓰러뜨리지 못해도 깎은 만큼 모두의 기록에 더해진다.\n함께 레이드 보스는 잡을 수 없다.']);
+    // 이번 주 내 몫을 다 채웠으면 싸우기 전에 알려 줌 (싸워도 서버가 더 받지 않음)
+    if (st.me && st.me.dmg >= RAID_MY_CAP) { await say(['함께 레이드: ' + d.name + ' (Lv.' + b.lv + ')', line(st), '이번 주에 내가 깎을 수 있는 만큼은 다 깎았다!\n목표를 채우면 다시 말을 걸어 보상을 받자.']); return; }
+    await say(['함께 레이드: ' + (b.type === 'dyna' ? '거대한 ' : typeName(b.tera) + ' 테라스탈 ') + d.name + ' (Lv.' + b.lv + ')', line(st), '쓰러뜨리지 못해도 깎은 만큼 모두의 기록에 더해진다. (한 사람이 한 주에 ' + RAID_MY_CAP + '까지)\n함께 레이드 보스는 잡을 수 없다.']);
     if (!(await yesNo('함께 레이드에 도전하시겠습니까?'))) return;
     const mon = new Mon(b.sp, b.lv, { gmax: b.gmax, tera: b.tera, shiny: false });
     const r = await s2RaidBattle(b, mon, true);

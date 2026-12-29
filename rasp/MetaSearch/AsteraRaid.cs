@@ -3,7 +3,7 @@
 //   * 주 번호: 2024-01-01(월) 0시 한국 시각부터 지난 주 수. 게임(game/s2/raid.js s2Week)과 같은 계산
 //     보스가 누구인지는 게임이 주 번호로 정함 (서버는 깎은 양만 셈)
 //   * 한 판에 깎은 비율 pct(1~100)를 보냄 → 주마다 회원별로 더함. 모두 합쳐 Goal 을 채우면 참여자 보상 1번
-//   * 막는 것: 비회원, 범위를 벗어난 값, 45초 안에 다시 보내기, 한 주 40판 넘게 보내기, 보상 두 번 받기
+//   * 막는 것: 비회원, 범위를 벗어난 값, 45초 안에 다시 보내기, 한 주 40판 넘게 보내기, 한 사람이 한 주 200 넘게 쌓기, 보상 두 번 받기
 //     shortcut: 깎은 양은 게임이 보낸 값을 믿음 (전투를 서버가 다시 계산하지 않음). 한 판 100·주 40판 상한으로 피해를 줄임
 // Program.cs 에서 app.MapAsteraRaid() 한 줄로 등록 (세션이 필요해서 UseSession 뒤)
 // ============================================================
@@ -13,7 +13,8 @@ namespace MetaSearch;
 
 public static class AsteraRaid
 {
-    public const int Goal = 1000;          // 모두 합쳐 채울 양 (게임 RAID_GOAL 과 같아야 함). 100 = 보스 한 번 쓰러뜨림
+    public const int Goal = 600;           // 모두 합쳐 채울 양 (게임 RAID_GOAL 과 같아야 함). 100 = 보스 한 번 쓰러뜨림
+    public const int MaxDmgPerWeek = 200;  // 회원 한 명이 한 주에 쌓을 수 있는 양 (게임 RAID_MY_CAP 과 같아야 함). 한 사람이 혼자 목표를 다 채우지 못하게 함
     const int MaxHitsPerWeek = 40;         // 회원 한 명이 한 주에 보낼 수 있는 판 수
     static readonly DateTime Epoch = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -56,15 +57,18 @@ public static class AsteraRaid
             // 이미 목표를 채운 주에는 더 받지 않음 (보상만 받으면 됨)
             var now = State(conn, week, uid);
             if (now.total >= Goal) return Results.Json(now);
-            // 넣기/더하기를 한 문장으로: 45초가 안 지났거나 판 수를 넘으면 0줄 바뀜 → 거절
+            // 넣기/더하기를 한 문장으로: 45초가 안 지났거나, 판 수를 넘었거나, 이번 주 내 몫(200)을 다 채웠으면 0줄 바뀜 → 거절
+            //   마지막 판은 몫을 넘는 만큼 잘라서 더함 (LEAST)
             int n = Dapper.SqlMapper.Execute(conn, @"
-                INSERT INTO astera_raid (week, userid, dmg, hits, last_at) VALUES (@week, @uid, @pct, 1, NOW())
-                ON CONFLICT (week, userid) DO UPDATE SET dmg = astera_raid.dmg + EXCLUDED.dmg, hits = astera_raid.hits + 1, last_at = NOW()
-                WHERE astera_raid.last_at < NOW() - INTERVAL '45 seconds' AND astera_raid.hits < @max",
-                new { week, uid, pct = body.pct, max = MaxHitsPerWeek });
+                INSERT INTO astera_raid (week, userid, dmg, hits, last_at) VALUES (@week, @uid, LEAST(@pct, @cap), 1, NOW())
+                ON CONFLICT (week, userid) DO UPDATE SET dmg = LEAST(astera_raid.dmg + EXCLUDED.dmg, @cap), hits = astera_raid.hits + 1, last_at = NOW()
+                WHERE astera_raid.last_at < NOW() - INTERVAL '45 seconds' AND astera_raid.hits < @max AND astera_raid.dmg < @cap",
+                new { week, uid, pct = body.pct, max = MaxHitsPerWeek, cap = MaxDmgPerWeek });
             if (n == 0)
             {
-                return Results.Json(new { error = now.me != null && now.me.hits >= MaxHitsPerWeek
+                return Results.Json(new { error = now.me != null && now.me.dmg >= MaxDmgPerWeek
+                    ? "이번 주에 내가 깎을 수 있는 만큼(" + MaxDmgPerWeek + ")은 다 깎았다!\n나머지는 다른 트레이너들에게 맡기자."
+                    : now.me != null && now.me.hits >= MaxHitsPerWeek
                     ? "이번 주에는 더 도전할 수 없다. (한 주 " + MaxHitsPerWeek + "판까지)"
                     : "포켓몬들이 숨을 고르고 있다... 잠시 후 다시 도전하자. (45초)" }, statusCode: 429);
             }
