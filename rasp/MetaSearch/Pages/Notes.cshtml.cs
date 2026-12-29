@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using MetaSearch.Services;
 
 namespace MetaSearch.Pages;
 
@@ -11,8 +12,10 @@ namespace MetaSearch.Pages;
 /// </summary>
 public class NotesModel : PageModel
 {
-    /// <summary>전체 글 (최신 날짜 먼저)</summary>
-    public IReadOnlyList<Note> All => NoteStore.All;
+    /// <summary>이 주소에서 보여 줄 글 (최신 날짜 먼저): 게임 주소는 아스테라 글만, domang.org 는 그 밖의 글만</summary>
+    public IReadOnlyList<Note> All => NoteStore.All.Where(n => SiteHosts.IsAsteraNote(n.Slug) == IsAstera).ToList();
+    /// <summary>게임 주소(astera.domang.org)에서 열었는지 — 화면에서 광고·사이트 메뉴를 다르게 씀</summary>
+    public bool IsAstera => SiteHosts.IsAstera(HttpContext.Request.Host.Host);
     /// <summary>지금 보는 글 (목록 화면이면 null)</summary>
     public Note? Current { get; private set; }
 
@@ -20,7 +23,11 @@ public class NotesModel : PageModel
     {
         if (string.IsNullOrEmpty(slug)) return Page();
         Current = NoteStore.Find(slug);
-        return Current == null ? NotFound() : Page();
+        if (Current == null) return NotFound();
+        // 다른 주소에 속한 글이면 그 주소로 영구 이동 (예전 domang.org/notes/astera-… 링크·검색 결과가 게임 주소로 넘어감)
+        if (SiteHosts.IsAsteraNote(slug) != IsAstera)
+            return RedirectPermanent("https://" + (IsAstera ? SiteHosts.Main : SiteHosts.Astera) + "/notes/" + slug);
+        return Page();
     }
 }
 

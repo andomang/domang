@@ -14,7 +14,9 @@
     // 카카오 애드핏: 광고 단위 ID(AdFit:UnitSide / AdFit:UnitInlinePc / AdFit:UnitInlineMobile) 중 하나라도 있으면 사용
     bool adfit = new[] { "UnitSide", "UnitInlinePc", "UnitInlineMobile" }.Any(k => (Config["AdFit:" + k] ?? "").StartsWith("DAN-"));
     bool adsense = adClient.StartsWith("ca-pub-");
-    bool adOn = (adsense || adfit) && !adExclude.Any(e => adPath == e || adPath.StartsWith(e.TrimEnd('/') + "/"));
+    // 코드로 항상 빼는 곳: 게임 주소 전체(포켓몬 팬게임 — 저작권 정책), 메타 검색 결과(다른 사이트 검색 결과를 모은 화면 — 내 콘텐츠가 없는 화면)
+    bool adNever = MetaSearch.Services.SiteHosts.IsAstera(Context.Request.Host.Host) || adPath.StartsWith("/metasearch/results");
+    bool adOn = (adsense || adfit) && !adNever && !adExclude.Any(e => adPath == e || adPath.StartsWith(e.TrimEnd('/') + "/"));
     Context.Items["AdFit"] = adfit;
     Context.Items["AdOn"] = adOn;   // 같은 요청의 광고 칸(_AdUnit)이 참고
 }

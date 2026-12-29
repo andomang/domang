@@ -1,4 +1,4 @@
-﻿// ASP.NET Core 8 Razor Pages 앱 진입점
+// ASP.NET Core 8 Razor Pages 앱 진입점
 // MSSQL → PostgreSQL + Dapper, 쿠키 인증 + 세션 기반
 
 using MetaSearch;
@@ -1832,6 +1832,10 @@ app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
     {
         sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/</loc></url>");
         sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/pokeindex</loc></url>");
+        // 게임 개발 노트 (domang.org 에서 옮겨 온 아스테라 글)
+        sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/notes</loc></url>");
+        foreach (var note in MetaSearch.Pages.NoteStore.All.Where(n => SiteHosts.IsAsteraNote(n.Slug)))
+            sb.AppendLine($"  <url><loc>https://{SiteHosts.Astera}/notes/{note.Slug}</loc><lastmod>{note.Date:yyyy-MM-dd}</lastmod></url>");
         sb.AppendLine("</urlset>");
         return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
     }
@@ -1848,7 +1852,7 @@ app.MapGet("/sitemap.xml", (HttpContext ctx, DbService db) =>
 
     // 개발 노트 목록 + 글 (글마다 작성일)
     Url("/notes");
-    foreach (var note in MetaSearch.Pages.NoteStore.All)
+    foreach (var note in MetaSearch.Pages.NoteStore.All.Where(n => !SiteHosts.IsAsteraNote(n.Slug)))   // 아스테라 글은 게임 주소 사이트맵으로
         Url("/notes/" + note.Slug, note.Date.ToString("yyyy-MM-dd"));
 
     // 커뮤니티 게시글 전체 (게시글마다 따로 검색에 나오게, 최근 글 먼저 최대 5000개)

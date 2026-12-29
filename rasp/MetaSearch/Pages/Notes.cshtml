@@ -4,9 +4,11 @@
     Layout = null;
     // 목록 / 글 화면에 따라 제목·설명·주소가 달라짐
     var n = Model.Current;
-    string title = n == null ? "개발 노트 — 라즈베리파이 서버·검색엔진·클라우드 드라이브 개발 기록 | domang" : n.Title + " | domang 개발 노트";
-    string desc = n == null ? "라즈베리파이 4 한 대로 검색엔진·클라우드 드라이브·게임을 직접 운영하며 겪은 문제와 해결 과정을 정리한 개발 기록입니다." : n.Summary;
-    string url = "https://domang.org/notes" + (n == null ? "" : "/" + n.Slug);
+    // 게임 주소(astera.domang.org/notes)에서는 아스테라 게임 개발 노트만 보이고, 제목·주소도 게임 쪽으로
+    bool ast = Model.IsAstera;
+    string title = n == null ? (ast ? "포켓몬스터 아스테라 개발 노트 | astera" : "개발 노트 — 라즈베리파이 서버·검색엔진·클라우드 드라이브 개발 기록 | domang") : n.Title + (ast ? " | 아스테라 개발 노트" : " | domang 개발 노트");
+    string desc = n == null ? (ast ? "HTML5 팬게임 포켓몬스터 아스테라를 만들고 고쳐 온 기록입니다." : "라즈베리파이 4 한 대로 검색엔진·클라우드 드라이브·서버 상태 페이지·사이트 점검 도구를 직접 운영하며 겪은 문제와 해결 과정을 정리한 개발 기록입니다.") : n.Summary;
+    string url = "https://" + (ast ? MetaSearch.Services.SiteHosts.Astera : "domang.org") + "/notes" + (n == null ? "" : "/" + n.Slug);
     // 글 화면 아래 "다른 글": 지금 글을 뺀 최신 글 4개
     var more = n == null ? null : Model.All.Where(x => x.Slug != n.Slug).Take(4).ToList();
 }
@@ -60,12 +62,15 @@
 <body class="p-notes">
     <script>document.documentElement.classList.add('js');</script>
     <!-- 광고: 넓은 화면(1290px 이상)에서 본문 양옆 고정 -->
-    <aside class="ad-side ad-left" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
-    <aside class="ad-side ad-right" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
+    @if (!ast)
+    {
+        <aside class="ad-side ad-left" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
+        <aside class="ad-side ad-right" aria-label="광고"><partial name="_AdUnit" model='@("side")' /></aside>
+    }
     <div class="wrap">
         <!-- 상단: 홈 / 개발 노트 목록 / 테마 전환 -->
         <header class="topbar">
-            <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>domang.org</a>
+            <a href="/" class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>@(ast ? "게임으로" : "domang.org")</a>
             <div class="top-actions">
                 <partial name="_SiteNav" model='@("notes")' />
                 <button type="button" class="theme-btn" id="themeBtn" aria-label="다크 모드로 바꾸기">
@@ -80,9 +85,9 @@
             {
                 <!-- 목록 화면 -->
                 <section class="hero">
-                    <h1>개발 노트</h1>
-                    <p class="lede">라즈베리파이 4 한 대로 검색엔진, 클라우드 드라이브, 게임 서버를 직접 운영하면서 부딪힌 문제와 해결 과정을 기록합니다.</p>
-                    <div class="facts"><span>글 @(Model.All.Count)편</span><span>서버 운영 · 보안 · 검색 · 웹 개발</span></div>
+                    <h1>@(ast ? "아스테라 개발 노트" : "개발 노트")</h1>
+                    <p class="lede">@(ast ? "HTML5 팬게임 포켓몬스터 아스테라를 만들고, 플레이어 건의를 받아 고쳐 온 기록입니다." : "라즈베리파이 4 한 대로 검색엔진, 클라우드 드라이브, 서버 상태 페이지를 직접 운영하면서 부딪힌 문제와 해결 과정을 기록합니다.")</p>
+                    <div class="facts"><span>글 @(Model.All.Count)편</span><span>@(ast ? "게임 개발 · 플레이어 건의" : "서버 운영 · 보안 · 검색 · 웹 개발")</span></div>
                 </section>
                 <ol class="note-list">
                     @foreach (var x in Model.All)

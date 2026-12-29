@@ -17,10 +17,13 @@ public static class SiteHosts
     /// </summary>
     public const bool AsteraSplit = true;
 
+    /// <summary>아스테라(포켓몬 팬게임) 개발 노트인지: 파일 이름이 astera- 로 시작. 이 글들은 게임 주소에서만 보임 (domang.org 는 광고 심사·저작권 정책 때문에 게임 글을 싣지 않음)</summary>
+    public static bool IsAsteraNote(string slug) => slug.StartsWith("astera-", StringComparison.Ordinal);
+
     public static bool IsAstera(string host) => host.Equals(Astera, StringComparison.OrdinalIgnoreCase);
 
     // 게임 주소에서 그대로 처리하는 경로 (게임 파일·게임 API·웹소켓·소개 페이지와 그 그림·글꼴)
-    static readonly string[] AsteraPrefixes = { "/pokemon", "/api/", "/ws/", "/img/", "/css/", "/js/", "/lib/", "/icons/", "/fonts/" };
+    static readonly string[] AsteraPrefixes = { "/pokemon", "/notes", "/api/", "/ws/", "/img/", "/css/", "/js/", "/lib/", "/icons/", "/fonts/" };
     static readonly string[] AsteraExact = { "/pokeindex", "/favicon.ico", "/robots.txt", "/sitemap.xml", "/ads.txt" };
 
     public static bool AsteraPathAllowed(string path) =>
