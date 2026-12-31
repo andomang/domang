@@ -72,7 +72,8 @@ const Pvp = {
     w.runScript(async () => {
       Audio2.se && Audio2.se('Battle ball hit');
       this.offerFrom = j.from; this.offerCancelled = false;
-      const ok = await yesNo(J.iga(name) + ' 대전을 신청했다!\n받을까요? (레벨 50 고정 · 가방 사용 불가)');
+      // 대화창 한 줄은 448px: "받을까요? (레벨 50 고정 · 가방 사용 불가)"(473px)는 넘쳐서 "불가)"가 다음 장으로 밀렸음 → 줄여서 두 줄 한 장에
+      const ok = await yesNo(J.iga(name) + ' 대전을 신청했다!\n받을까요? (Lv.50 고정 · 가방 불가)');
       this.offerFrom = null;
       if (this.offerCancelled) { await say(J.iga(name) + ' 대전 신청을 취소했다.'); return; }
       if (!ok) { this.send({ t: 'ans', to: j.from, ok: false }); return; }
@@ -91,7 +92,7 @@ const Pvp = {
   // ── 신청하기: 반투명 트레이너 앞에서 A ──
   async challenge(g) {
     if (!Player.party.length) { await say('싸울 포켓몬이 없다!'); return; }
-    if (!(await yesNo(g.nick + '에게 대전을 신청할까요? (레벨 50 고정 · 가방 사용 불가)'))) return;
+    if (!(await yesNo(g.nick + '에게 대전을 신청할까요?\n(레벨 50 고정 · 가방 사용 불가)'))) return;   // 규칙은 둘째 줄로 (한 줄에 이어 쓰면 어색하게 끊김)
     // 대답을 기다리는 동안 "신청 중..." 창. X(취소 키)를 누르면 신청 취소
     const ans = new Promise(res => {
       this.asking = { to: g.id, res };
