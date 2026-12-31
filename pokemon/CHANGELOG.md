@@ -3,6 +3,12 @@
 버전 규칙: 작은 수정 `x.x.1` · 새 기능 `x.1.x` · 구조·저장 방식 변경 `1.x.x`
 플레이: https://domang.org/pokemon · 이 저장소는 domang 저장소(andomang/domang)의 `pokemon/` 폴더를 그대로 옮긴 것입니다.
 
+## 2.16.0 — 2027-01-01
+
+- 실시간 채팅 (game/chat.js, 새 파일): 왼쪽 위 대화창. 탭 전체 / 이 맵 / 접속자. online.js 웹소켓을 같이 쓰고(메시지 `chat` · `chathist` · `chatno`), 글은 모두 textContent 로 넣음. 입력 중에는 게임 키가 먹지 않음
+- 접속자 탭: 서버 `who` 를 일반 회원도 받게 됨(접속 번호·이름·맵만). "배틀하기"는 pvp.js `Pvp.challenge` 를 그대로 부름
+- 설정 패널(panel.js)에 "업데이트 소식" 링크(/notes), touch.js 두 번 탭 막기에서 채팅창 제외
+
 ## 2.15.4 — 2026-12-29
 
 - 시즌 2 함께 레이드 (s2/raid.js): `RAID_GOAL` 1000 → 600, 한 사람이 한 주에 쌓을 수 있는 양 `RAID_MY_CAP` = 200 추가 (서버 `AsteraRaid.MaxDmgPerWeek` 과 같음). 첫 주에 한 회원이 혼자 목표를 다 채워 다른 회원은 보상을 받을 수 없던 것

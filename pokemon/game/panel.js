@@ -105,6 +105,8 @@ const Panel = {
     h.push('<a class="home" href="' + (location.hostname.endsWith('domang.org') ? 'https://domang.org/' : '/') + '">← domang.org 홈</a>');   // 게임 주소(astera.domang.org)에서는 / 가 게임이라 본 사이트 주소로
     // 버그 건의: 패널 맨 위에 눈에 띄게 (모바일은 아래 '건의' 버튼으로도 열림)
     h.push('<button id="p-bug" class="wide bugbtn">버그·불편한 점 건의하기</button>');
+    // 업데이트 소식: 개발 노트(게임 주소의 /notes)를 새 탭으로. "패치 내역은 어디서 보나요" 건의
+    h.push('<a class="wide donate" href="/notes" target="_blank" rel="noopener">📰 업데이트 소식 <small>(개발 노트 · 바뀐 점)</small></a>');
     // 후원(카카오페이 송금코드): 건의하기 바로 아래. 링크가 바뀌면 DONATE_URL 만 고치면 됨 (사이트 쪽은 appsettings Donate:KakaoPay)
     if (DONATE_URL) h.push('<a id="p-donate" class="wide donate" href="' + DONATE_URL + '" target="_blank" rel="noopener">☕ 개발자에게 커피 한 잔 <small>(카카오페이)</small></a>');
     // 시즌 고르기: 기본은 시즌 2, 옛날 게임(시즌 1)도 계속 할 수 있음 (s2/season.js)

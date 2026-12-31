@@ -87,6 +87,7 @@ const Online = {
     else if (j.t === 'leave') this.ghosts.delete(j.id);
     else if (j.t === 'cnt') this.count = j.n | 0;
     else if (j.t === 'who' && this.whoRes) { this.whoRes(j.list || []); this.whoRes = null; }
+    else if (j.t === 'chat' || j.t === 'chathist' || j.t === 'chatno') { if (typeof Chat !== 'undefined') Chat.recv(j); }   // 채팅 (chat.js)
   },
   // 위치 받기: 줄의 마지막 칸에서 새 칸까지 한 칸씩 나눠 줄 세움. 너무 멀거나 너무 밀리면 순간 이동
   place(p) {

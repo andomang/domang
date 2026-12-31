@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     var $ = function (id) { return document.getElementById(id); };
-    var PANES = ['members', 'connections', 'stats', 'usage', 'ratings', 'contacts', 'drive', 'poke'];
+    var PANES = ['members', 'connections', 'stats', 'usage', 'ratings', 'contacts', 'chat', 'drive', 'poke'];
     var loaded = {};
 
     // ── 작은 도구들 ──
@@ -337,6 +337,52 @@
     }
     $('contactReload').addEventListener('click', loadContacts);
 
+    // ═══ 아스테라 채팅 기록 + 채팅 금지 (AsteraChat.cs, /api/admin/chat) ═══
+    //   회원이 쓴 글은 textContent 로만 넣음. 금지는 접속 중인 회원에게도 바로 적용됨
+    function chatBan(userId, days) {
+        var what = days === 0 ? '채팅 금지를 풀까요?' : days >= 3650 ? '채팅을 영구 금지할까요?' : '채팅을 ' + days + '일 금지할까요?';
+        if (!confirm(userId + ': ' + what)) return;
+        fetch('/api/admin/chat/ban', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: userId, days: days }) })
+            .then(function (r) { if (!r.ok) throw 0; loadChat(); })
+            .catch(function () { alert('처리하지 못했습니다.'); });
+    }
+    function chatBtn(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b; }
+    function loadChat() {
+        var box = $('chatList'), bans = $('chatBans');
+        fetch('/api/admin/chat', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+            .then(function (d) {
+                // 금지 목록 (남은 시간 · 풀기)
+                bans.innerHTML = '';
+                d.bans.forEach(function (b) {
+                    var row = document.createElement('div'); row.className = 'bug';
+                    var meta = document.createElement('div'); meta.className = 'bug-meta';
+                    var h = b.leftSec / 3600;
+                    meta.textContent = '채팅 금지 중: ' + b.userId + ' · ' + (h >= 24 * 365 ? '영구' : h >= 24 ? Math.ceil(h / 24) + '일 남음' : Math.ceil(h) + '시간 남음');
+                    var btns = document.createElement('div'); btns.className = 'bug-btns';
+                    btns.appendChild(chatBtn('금지 풀기', function () { chatBan(b.userId, 0); }));
+                    row.appendChild(meta); row.appendChild(btns); bans.appendChild(row);
+                });
+                bans.hidden = !d.bans.length;
+                box.innerHTML = '';
+                if (!d.logs.length) { box.innerHTML = '<div class="empty">채팅 기록이 없습니다.</div>'; return; }
+                d.logs.forEach(function (c) {
+                    var row = document.createElement('div'); row.className = 'bug';
+                    var meta = document.createElement('div'); meta.className = 'bug-meta';
+                    meta.textContent = new Date(c.at).toLocaleString('ko-KR') + ' · ' + (c.ch === 'map' ? '이 맵(' + c.room + ')' : '전체') + ' · ' + c.nick + ' (' + c.userId + ')' + (c.masked ? ' · 욕설 가려짐' : '');
+                    var msg = document.createElement('p'); msg.className = 'bug-msg'; msg.textContent = c.msg;
+                    var btns = document.createElement('div'); btns.className = 'bug-btns';
+                    btns.appendChild(chatBtn('1일 금지', function () { chatBan(c.userId, 1); }));
+                    btns.appendChild(chatBtn('7일 금지', function () { chatBan(c.userId, 7); }));
+                    btns.appendChild(chatBtn('영구 금지', function () { chatBan(c.userId, 36500); }));
+                    row.appendChild(meta); row.appendChild(msg); row.appendChild(btns);
+                    box.appendChild(row);
+                });
+            })
+            .catch(function () { box.innerHTML = '<div class="empty">채팅 기록을 불러오지 못했습니다.</div>'; });
+    }
+    $('chatReload').addEventListener('click', loadChat);
+
     // ═══ 아스테라 버그 건의 — '확인'을 누르면 서버에서 지움 (보관하지 않음) ═══
     function loadBugs() {
         var box = $('bugList');
@@ -393,6 +439,6 @@
             .catch(function () { $('pokeLoading').textContent = '게임 데이터를 불러오지 못했습니다. 새로고침해 주세요.'; });
     }
 
-    var LOADERS = { members: loadMembers, connections: loadConnections, stats: loadStats, usage: loadUsage, ratings: loadRatings, contacts: loadContacts, drive: loadDrive, poke: loadPoke };
+    var LOADERS = { members: loadMembers, connections: loadConnections, stats: loadStats, usage: loadUsage, ratings: loadRatings, contacts: loadContacts, chat: loadChat, drive: loadDrive, poke: loadPoke };
     show();
 })();

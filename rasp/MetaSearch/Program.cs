@@ -1086,6 +1086,42 @@ app.MapDelete("/api/admin/contacts/{id:int}", (int id, HttpContext ctx, DbServic
     Dapper.SqlMapper.Execute(conn, "DELETE FROM site_contacts WHERE id = @id", new { id });
     return Results.Json(new { ok = true });
 });
+// 관리자: 아스테라 채팅 기록(최근 300줄, 7일 보관) + 채팅 금지 목록 — AsteraChat.cs
+app.MapGet("/api/admin/chat", (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    ctx.Response.Headers.CacheControl = "no-store";
+    using var conn = db.OpenConnection();
+    var logs = Dapper.SqlMapper.Query(conn, "SELECT id, userid, nick, ch, room, msg, masked, " + EpochMs("at") + " AS at_ms FROM astera_chat ORDER BY id DESC LIMIT 300");
+    // 남은 시간은 DB 가 계산 (DB 시간대와 상관없게)
+    var bans = Dapper.SqlMapper.Query(conn, "SELECT userid, EXTRACT(EPOCH FROM until - NOW())::float8 AS left_s FROM astera_chat_ban WHERE until > NOW() ORDER BY until DESC");
+    return Results.Json(new
+    {
+        logs = logs.Select(r => new { id = (int)r.id, userId = (string)r.userid, nick = (string)r.nick, ch = (string)r.ch, room = (string)r.room, msg = (string)r.msg, masked = (bool)r.masked, at = (long)r.at_ms }),
+        bans = bans.Select(r => new { userId = (string)r.userid, leftSec = (double)r.left_s })
+    });
+});
+// 관리자: 채팅 금지 걸기/풀기 {userId, days} (days 0 = 풀기, 3650 이상 = 사실상 영구). 접속 중이면 바로 적용
+app.MapPost("/api/admin/chat/ban", async (HttpContext ctx, DbService db) =>
+{
+    string? uid = ctx.Session.GetString("UserID");
+    if (uid == null) return Results.Unauthorized();
+    if (!IsSiteAdmin(db, uid)) return Results.StatusCode(403);
+    System.Text.Json.JsonElement body;
+    try { body = await System.Text.Json.JsonSerializer.DeserializeAsync<System.Text.Json.JsonElement>(ctx.Request.Body); }
+    catch (System.Text.Json.JsonException) { return Results.BadRequest(); }
+    string target = body.TryGetProperty("userId", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String ? t.GetString()!.Trim() : "";
+    int days = body.TryGetProperty("days", out var d) && d.TryGetInt32(out var dv) ? dv : -1;
+    if (target.Length is 0 or > 50 || days is < 0 or > 36500) return Results.BadRequest();
+    using var conn = db.OpenConnection();
+    if (days == 0) Dapper.SqlMapper.Execute(conn, "DELETE FROM astera_chat_ban WHERE userid = @target", new { target });
+    else Dapper.SqlMapper.Execute(conn, @"INSERT INTO astera_chat_ban (userid, until) VALUES (@target, NOW() + make_interval(days => @days))
+        ON CONFLICT (userid) DO UPDATE SET until = EXCLUDED.until, at = NOW()", new { target, days });
+    MetaSearch.AsteraOnline.SetMute(target, days * 86400.0);
+    return Results.Json(new { ok = true });
+});
 // 관리자: 확인 = 완전히 지움 (보관하지 않음)
 app.MapDelete("/api/astera/admin/bugs/{id:int}", (int id, HttpContext ctx, DbService db) =>
 {

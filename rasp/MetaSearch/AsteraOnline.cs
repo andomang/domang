@@ -22,7 +22,7 @@ using MetaSearch.Services;
 
 namespace MetaSearch;
 
-public static class AsteraOnline
+public static partial class AsteraOnline
 {
     // 접속한 사람 한 명의 상태
     sealed class Peer
@@ -41,7 +41,10 @@ public static class AsteraOnline
         public int ChTo;                        // 내가 대전을 신청한 상대 (0 = 없음)
         public int Opp;                         // 대전 중인 상대 (0 = 대전 중 아님)
         public Match? Match;                    // 이번 대전 (결과 기록용)
-        public bool Admin;                      // 사이트 관리자: 온라인 유저 목록(who)을 받을 수 있음 (관리자 도구의 텔레포트)
+        public bool Admin;                      // 사이트 관리자: 온라인 유저 목록(who)에 칸 위치까지 받음 (관리자 도구의 텔레포트)
+        public long ChatAt;                     // 마지막으로 채팅을 보낸 시각 (Environment.TickCount64, 3초 간격 검사)
+        public long MuteEnd;                    // 채팅 금지가 끝나는 시각 (TickCount64 기준, 0 = 금지 아님). AsteraChat.cs
+        public int Strikes;                     // 이번 접속에서 욕설이 걸린 횟수 (3번이면 10분 자동 금지)
     }
 
     // 대전 한 판: 두 사람과 각자 보낸 결과 ("win"/"lose"/"draw")
@@ -79,6 +82,7 @@ public static class AsteraOnline
                     id SERIAL PRIMARY KEY, a VARCHAR(50) NOT NULL, b VARCHAR(50) NOT NULL,
                     result SMALLINT NOT NULL, rated BOOLEAN NOT NULL, at TIMESTAMP NOT NULL DEFAULT NOW());
                 CREATE INDEX IF NOT EXISTS astera_pvp_log_at ON astera_pvp_log (at);");
+            InitChat(conn);   // 채팅 기록·채팅 금지 표 (AsteraChat.cs)
         }
         catch (Exception ex) { Console.Error.WriteLine("[AsteraOnline] 레이팅 테이블 만들기 실패: " + ex.Message); }
 
@@ -123,8 +127,10 @@ public static class AsteraOnline
             }
             catch (Exception) { /* DB 오류면 일반 회원으로 */ }
             var me = new Peer { Id = Interlocked.Increment(ref _nextId), Uid = uid, Nick = nick, Ws = ws, Admin = admin };
+            me.MuteEnd = LoadMute(db, uid);   // 관리자가 걸어 둔 채팅 금지가 남아 있으면 이어서 (AsteraChat.cs)
             Peers[me.Id] = me;
             await BroadcastCount();
+            await SendChatHistory(me);         // 들어오자마자 최근 전체 채팅을 보여 줌
             try { await Receive(me, ctx.RequestAborted); }
             catch (WebSocketException) { /* 브라우저가 갑자기 닫힘 → 아래에서 정리 */ }
             catch (OperationCanceledException) { }
@@ -204,12 +210,16 @@ public static class AsteraOnline
                 }
                 return;
             case "who":
-                // 관리자만: 지금 접속한 사람 목록 (어느 맵·칸에 있는지). 일반 회원에게는 아무것도 안 보냄
-                if (!me.Admin) return;
-                var list = Peers.Values.Where(p => p.Id != me.Id && p.Room.Length > 0)
-                    .Select(p => new { id = p.Id, n = p.Nick, m = p.Room, x = p.X, y = p.Y }).ToList();
+                // 지금 접속한 사람 목록 (맵에 있는 사람만). 일반 회원은 접속 번호(배틀 신청용)·이름·맵만, 관리자는 텔레포트용 칸 위치까지
+                //   접속 번호는 같은 맵 사람에게 이미 보내는 값이라 새로 드러나는 정보가 아님 (로그인 아이디는 안 보냄)
+                //   설정에서 "다른 트레이너 보기"를 끈 사람은 연결이 없어서 목록에도 없음
+                var here = Peers.Values.Where(p => p.Id != me.Id && p.Room.Length > 0);
+                object list = me.Admin
+                    ? here.Select(p => new { id = p.Id, n = p.Nick, m = p.Room, x = p.X, y = p.Y }).ToList()
+                    : here.Select(p => new { id = p.Id, n = p.Nick, m = p.Room }).ToList();
                 await Send(me, JsonSerializer.SerializeToUtf8Bytes(new { t = "who", list }), true);
                 return;
+            case "chat": await OnChat(me, o); return;   // 채팅 (AsteraChat.cs)
         }
     }
 
@@ -218,7 +228,9 @@ public static class AsteraOnline
     {
         if (to == me.Id || !Peers.TryGetValue(to, out var target)) return;
         string? why = me.Opp != 0 ? "이미 대전 중입니다." : target.Opp != 0 ? "상대가 다른 사람과 대전 중이다." :
-            me.Room.Length == 0 || target.Room != me.Room ? "상대가 근처에 없다." : null;
+            // 접속자 목록의 "배틀하기"로 다른 맵 사람에게도 신청할 수 있음 (대전 메시지는 서버가 전달만 해서 맵이 달라도 됨)
+            //   둘 다 맵 안(타이틀 화면이 아닌 곳)에 있어야 함
+            me.Room.Length == 0 || target.Room.Length == 0 ? "상대가 지금 게임 밖에 있다." : null;
         if (why != null) { await Send(me, JsonSerializer.SerializeToUtf8Bytes(new { t = "chno", why }), true); return; }
         me.ChTo = to;
         await Send(target, JsonSerializer.SerializeToUtf8Bytes(new { t = "ch", from = me.Id, n = me.Nick }), true);
@@ -229,7 +241,7 @@ public static class AsteraOnline
     {
         if (!Peers.TryGetValue(from, out var ch) || ch.ChTo != me.Id) return;   // 나에게 신청한 적 없으면 무시
         ch.ChTo = 0;
-        if (!ok || ch.Opp != 0 || me.Opp != 0 || ch.Room != me.Room)
+        if (!ok || ch.Opp != 0 || me.Opp != 0 || ch.Room.Length == 0 || me.Room.Length == 0)
         {
             // 거절 이유: off = 설정에서 대전 거부, busy = 대화·메뉴·전투 중이라 자동 거절, 그 밖 = 직접 거절
             string msg = ok ? "대전을 시작할 수 없었다." :

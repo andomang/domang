@@ -118,6 +118,32 @@
     #touch .sys { display: flex; gap: 4px; background: rgba(0,0,0,.25); padding: 4px; border-radius: 0 0 10px 10px; }
     #touch .sys button { position: static; padding: 6px 9px; border-radius: 8px; background: rgba(40,50,90,.7); font-size: 13px; }
     /* 첫 로딩 화면 (게임 스크립트보다 먼저 보임) */
+    /* 채팅 (game/chat.js): 왼쪽 위. 모바일 패드(12)보다 위, 설정 패널(15)보다 아래 */
+    #chat { position: fixed; top: 8px; left: 8px; z-index: 14; font-family: 'Malgun Gothic', sans-serif; font-size: 13px; color: #eef; }
+    #chat-btn { position: relative; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #3a4470; background: rgba(16,24,48,.82); font-size: 20px; cursor: pointer; padding: 0; }
+    #chat-btn:focus-visible, #chat button:focus-visible, #chat-input:focus-visible { outline: 2px solid #f8d030; outline-offset: 1px; }
+    #chat-unread { position: absolute; top: -6px; right: -6px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #e04848; color: #fff; font-size: 11px; line-height: 18px; font-weight: bold; }
+    #chat-unread:empty { display: none; }
+    #chat-preview { position: absolute; top: 6px; left: 48px; max-width: min(320px, 60vw); padding: 5px 10px; border-radius: 8px; background: rgba(16,24,48,.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .3s; pointer-events: none; }
+    #chat-preview.on { opacity: 1; }
+    #chat-box { display: none; width: min(340px, calc(100vw - 16px)); background: rgba(12,18,40,.92); border: 1px solid #3a4470; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+    #chat.open #chat-btn, #chat.open #chat-preview { display: none; }
+    #chat.open #chat-box { display: block; }
+    #chat .chat-tabs { display: flex; border-bottom: 1px solid #2a3560; }
+    #chat .chat-tabs button { flex: 1; padding: 8px 0; background: none; border: 0; color: #b8bfd8; font-size: 13px; cursor: pointer; }
+    #chat .chat-tabs button.on { color: #f8d030; font-weight: bold; box-shadow: inset 0 -2px #f8d030; }
+    #chat #chat-x { flex: 0 0 40px; }
+    #chat-log { height: min(200px, 34vh); overflow-y: auto; padding: 6px 10px; line-height: 1.5; word-break: break-all; }
+    #chat-log b { color: #9fd0ff; font-weight: bold; }
+    #chat .chat-tm { color: #7a82a8; font-size: 11px; }
+    #chat .chat-ch { color: #58d068; }
+    #chat .chat-sys { color: #b8bfd8; font-size: 12px; margin: 2px 0; }
+    #chat .chat-who { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #1e2748; }
+    #chat .chat-who button, #chat .chat-re { padding: 5px 10px; border-radius: 6px; border: 1px solid #3a4470; background: #2a3a78; color: #fff; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    #chat .chat-re { margin-top: 8px; background: none; }
+    #chat-form { display: flex; gap: 6px; padding: 6px; border-top: 1px solid #2a3560; }
+    #chat-input { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 6px; border: 1px solid #3a4470; background: #0a0f24; color: #fff; font-size: 16px; } /* 16px: 아이폰이 입력할 때 화면을 확대하지 않게 */
+    #chat-form button { padding: 0 12px; border-radius: 6px; border: 0; background: #3050c8; color: #fff; font-weight: bold; cursor: pointer; }
     #boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0a0a12; color: #dde; font-family: 'Malgun Gothic', sans-serif; transition: opacity .4s; }
     #boot b { font-size: 22px; color: #f8d030; letter-spacing: 1px; }
     #boot .bar { width: min(280px, 70vw); height: 6px; border-radius: 3px; background: #1d2440; overflow: hidden; }
@@ -209,6 +235,7 @@
   <script src="game/server.js"></script>
   <script src="game/online.js"></script>
   <script src="game/pvp.js"></script>
+  <script src="game/chat.js"></script>
   <!-- 이상한 소포 (포켓몬센터 배달원) -->
   <script src="game/parcels.js"></script>
   <!-- 관리자 치트 (관리자 계정만) / 전체화면 -->
